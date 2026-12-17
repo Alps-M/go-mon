@@ -1,0 +1,85 @@
+# hub 部署：使用 build.yml 构建好的镜像，不包含构建配置；变量统一来自同目录 .env。
+#   cp .env.example .env && 修改后：docker compose -f deploy.yml up -d
+# 内置 db 开关：.env 设 COMPOSE_PROFILES=local-db（默认）启动内置数据库；
+# 外部数据库场景设为空（COMPOSE_PROFILES= 或删除该行）→ 仅起 hub，向导里填外部库地址。
+services:
+  db:
+    image: timescale/timescaledb:latest-pg18
+    # 仅在 COMPOSE_PROFILES 含 local-db 时启动（见 .env；外部数据库部署不需要本服务）
+    profiles: ["local-db"]
+    container_name: go-mon-hub-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-go-mon}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-go-mon}
+      POSTGRES_DB: ${POSTGRES_DB:-go-mon}
+      PGDATA: /home/postgres/pgdata/data
+    # 内存调优（与 pg-data/docker-compose.yml 同款）：镜像首启按整机内存自动 tune
+    # （8GB 机 shared_buffers≈2.4GB、maintenance_work_mem≈1GB），小型监控负载下缓冲
+    # 会随数据页触碰逐步涨到上限，容器内存显得很大；此处按小型部署下调，设备规模
+    # 增长后按需回调 shared_buffers。改后 docker compose -f deploy.yml up -d 重建，
+    # 数据卷不受影响；不建议再叠 mem_limit 硬上限（压太紧反而 OOM kill）。
+    command: >
+      postgres
+      -c shared_buffers=256MB
+      -c effective_cache_size=1GB
+      -c work_mem=16MB
+      -c maintenance_work_mem=128MB
+      -c max_connections=60
+      -c huge_pages=off
+    volumes:
+      - ${HUB_DATA_DIR:-./data}/postgres-tsdb:/home/postgres/pgdata
+    ports:
+      # 宿主调试/DB 集成测试入口；容器内 hub 经服务名 db:5432 访问，不经此映射
+      - "${TSDB_HOST_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-go-mon}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  hub:
+    # 镜像 tag 默认 latest：make docker-hub 构建后自动同步 latest 指向最新构建；
+    # .env 设 HUB_IMAGE_TAG 为具体版本号可锁定回滚（兜底值与 .env.example 预设一致）
+    image: ${HUB_IMAGE:-go-mon-hub}:${HUB_IMAGE_TAG:-latest}
+    container_name: go-mon-hub
+    depends_on:
+      db:
+        condition: service_healthy
+        # required: false —— db 走 profiles 开关（外部数据库场景不启动）时 hub 照常启动，
+        # 不再因依赖缺失报错；内置 db 启用时仍会等它健康后才拉起 hub。
+        required: false
+    environment:
+      # 数据库连接信息不在此注入（.env 默认也不保留）：hub 首启数据库不可用 →
+      # 进入安装向导（浏览器 :8090），连接信息落盘 GOMON_ENV_FILE（持久卷，重建不丢）。
+      # 容器内向导填写：主机=db 端口=5432 库/用户/密码=db 服务的 POSTGRES_* 首启凭据。
+      # 老部署想跳过向导可自行恢复注入：
+      #   GOMON_DATABASE_URL: postgres://${POSTGRES_USER:-go-mon}:${POSTGRES_PASSWORD:-go-mon}@db:5432/${POSTGRES_DB:-go-mon}?sslmode=disable
+      # 初始 admin 密码：可在此提前设置（GOMON_ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}），
+      # 不设则首启生成随机密码（打印在 hub 日志）
+      GOMON_ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # agent 自注册密钥：agent 侧 AGENT_TOKEN 填同一值即可自动注册，留空关闭
+      GOMON_AGENT_REGISTRATION_TOKEN: ${REGISTRATION_TOKEN:-}
+      # 主机自监控（Beszel 式，默认开启）：容器内 CPU/内存/磁盘 IO/uptime 读宿主内核 /proc，
+      # 文件系统与网卡为容器自身视图（桥接网络）
+      GOMON_HOST_MONITOR: ${HOST_MONITOR:-1}
+      GOMON_HOST_MONITOR_INTERVAL: ${HOST_MONITOR_INTERVAL:-15}
+      GOMON_HOST_MONITOR_NET_ALLOW: ${HOST_MONITOR_NET_ALLOW:-}
+      # Docker 容器监控（主机面板「容器」卡片）：挂载 docker.sock（见 volumes 注释）后生效；
+      # 不使用则设 HOST_MONITOR_DOCKER=- 关闭
+      GOMON_HOST_MONITOR_DOCKER: ${HOST_MONITOR_DOCKER:-}
+      # 容器内监听端口跟随 .env 对外端口（同名映射）：/api/health 下发的 agent_ws_port
+      # 始终与真实对外端口一致，Web 一键部署命令自动正确
+      GOMON_HTTP_ADDR: ":${HUB_WEB_PORT:-8090}"
+      GOMON_AGENT_HTTP_ADDR: ":${HUB_AGENT_PORT:-8091}"
+      # 安装向导配置文件（setup-wizard）：hub 连接信息落盘此处（/etc/go-mon 挂载
+      # 持久卷，容器重建不丢）；下次启动经环境变量 > hub.env 加载
+      GOMON_ENV_FILE: /etc/go-mon/hub.env
+    ports:
+      - "${HUB_WEB_PORT:-8090}:${HUB_WEB_PORT:-8090}"
+      - "${HUB_AGENT_PORT:-8091}:${HUB_AGENT_PORT:-8091}"
+    # 配置持久化目录（GOMON_ENV_FILE 指向此处）+ Docker 容器监控（需要时取消 docker.sock 注释）
+    volumes:
+      - ${HUB_DATA_DIR:-./data}/config:/etc/go-mon
+    #   - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped

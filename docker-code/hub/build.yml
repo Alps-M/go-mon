@@ -1,0 +1,16 @@
+# hub 镜像构建：只负责构建镜像，不含部署配置。
+#   docker compose -f build.yml build
+# 镜像名/标签经同目录 .env 的 HUB_IMAGE / HUB_IMAGE_TAG 覆盖（需与 deploy.yml 使用同一份）。
+services:
+  hub:
+    build:
+      context: ../..
+      dockerfile: docker-code/hub/Dockerfile
+      # 版本注入（internal/version 单一源，F-7）：经 Makefile docker-hub 目标
+      # 自动传 git describe 推导值（镜像 tag 同步用该版本）；直接 compose build
+      # 时可在 .env 设 HUB_VERSION，留空则显示 dev（/api/version 可校验）。
+      args:
+        VERSION: ${HUB_VERSION:-}
+        BUILD_TIME: ${BUILD_TIME:-}
+        VITE_BUILD_VERSION: ${HUB_VERSION:-dev}
+    image: ${HUB_IMAGE:-go-mon-hub}:${HUB_IMAGE_TAG:-local}

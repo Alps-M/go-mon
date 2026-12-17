@@ -1,0 +1,187 @@
+# 内置主机自监控模板（kind: host）。
+#
+# 指标由 agent 内置 hostmon 采集器（Beszel 式）上报，不经过 SNMP 采集链路：
+# 组/指标在此声明是“系列注册表”——供卡片、触发器与历史图表引用，
+# OID 为内部伪 ID（.1.3.6.1.4.1.65536 企业子树段），主机设备不编译 SNMP 计划。
+#
+# 本模板为内置（builtin），hub 启动时按名称同步内容；自定义触发器请“复制”本模板，
+# 克隆副本可自由编辑后挂载到主机设备（主机触发器与 SNMP 模板触发器共用同一
+# 规则/引擎/通知链路，但 kind 隔离：SNMP 设备无法挂载主机模板，反之亦然）。
+template: host-monitor
+name: 主机监控（内置）
+kind: host
+
+metric_groups:
+  # 标量指标（无实例，系列 = d{id}/host/{symbol}）
+  - name: host
+    interval: 15s
+    metrics:
+      - { symbol: cpu_util,    oid: .1.3.6.1.4.1.65536.1.1, type: gauge } # CPU 使用率 %
+      - { symbol: load1,       oid: .1.3.6.1.4.1.65536.1.2, type: gauge } # 1 分钟负载
+      - { symbol: load5,       oid: .1.3.6.1.4.1.65536.1.3, type: gauge } # 5 分钟负载
+      - { symbol: load15,      oid: .1.3.6.1.4.1.65536.1.4, type: gauge } # 15 分钟负载
+      - { symbol: mem_used_pct,    oid: .1.3.6.1.4.1.65536.1.5, type: gauge } # 物理内存使用率 %
+      - { symbol: swap_used_pct,   oid: .1.3.6.1.4.1.65536.1.6, type: gauge } # 交换分区使用率 %
+      - { symbol: uptime,      oid: .1.3.6.1.4.1.65536.1.7, type: gauge } # 运行时长（秒）
+      - { symbol: processes,   oid: .1.3.6.1.4.1.65536.1.8, type: gauge } # 进程数
+      - { symbol: cpu_cores,   oid: .1.3.6.1.4.1.65536.1.9, type: gauge } # CPU 逻辑核心数
+      - { symbol: net_in_bps_total,  oid: .1.3.6.1.4.1.65536.1.10, type: gauge } # 汇总入带宽（全部计入网卡之和）
+      - { symbol: net_out_bps_total, oid: .1.3.6.1.4.1.65536.1.11, type: gauge } # 汇总出带宽
+      - { symbol: disk_capacity,     oid: .1.3.6.1.4.1.65536.1.12, type: gauge } # 磁盘总容量（去重求和，字节）
+      - { symbol: disk_used,         oid: .1.3.6.1.4.1.65536.1.13, type: gauge } # 磁盘已用（字节）
+  # 文件系统用量（实例 = 挂载点）
+  - name: host_fs
+    interval: 15s
+    metrics:
+      - { symbol: disk_total,      oid: .1.3.6.1.4.1.65536.2.1, type: gauge } # 容量（字节）
+      - { symbol: disk_used,       oid: .1.3.6.1.4.1.65536.2.2, type: gauge } # 已用（字节）
+      - { symbol: disk_used_pct,   oid: .1.3.6.1.4.1.65536.2.3, type: gauge } # 使用率 %
+  # 磁盘 IO 速率（实例 = 磁盘名）
+  - name: host_io
+    interval: 15s
+    metrics:
+      - { symbol: disk_read_bps,   oid: .1.3.6.1.4.1.65536.3.1, type: gauge } # 读速率（字节/秒）
+      - { symbol: disk_write_bps,  oid: .1.3.6.1.4.1.65536.3.2, type: gauge } # 写速率（字节/秒）
+  # 网卡吞吐（实例 = 网卡名）
+  - name: host_net
+    interval: 15s
+    metrics:
+      - { symbol: net_in_bps,      oid: .1.3.6.1.4.1.65536.4.1, type: gauge } # 入流量（字节/秒）
+      - { symbol: net_out_bps,     oid: .1.3.6.1.4.1.65536.4.2, type: gauge } # 出流量（字节/秒）
+  # 温度（实例 = 传感器名，仅 Linux）
+  - name: host_sensors
+    interval: 30s
+    metrics:
+      - { symbol: temp,            oid: .1.3.6.1.4.1.65536.5.1, type: gauge } # 温度（°C）
+  # 进程明细（实例 = 进程名，同名 PID 聚合；仅上报 CPU 占用 Top 15）
+  - name: host_process
+    interval: 15s
+    metrics:
+      - { symbol: proc_cpu_pct,    oid: .1.3.6.1.4.1.65536.6.1, type: gauge } # CPU 占用 %
+      - { symbol: proc_mem_rss,    oid: .1.3.6.1.4.1.65536.6.2, type: gauge } # 常驻内存（字节，同名 PID 之和）
+      - { symbol: proc_pids,       oid: .1.3.6.1.4.1.65536.6.3, type: gauge } # 进程数（同名 PID 计数）
+  # Docker 容器（实例 = 容器名，仅运行中；需宿主挂载 docker.sock）
+  - name: host_docker
+    interval: 15s
+    metrics:
+      - { symbol: container_cpu_pct,     oid: .1.3.6.1.4.1.65536.7.1, type: gauge } # 容器 CPU 占用 %
+      - { symbol: container_mem_used,    oid: .1.3.6.1.4.1.65536.7.2, type: gauge } # 内存用量（usage-缓存，字节）
+      - { symbol: container_mem_pct,     oid: .1.3.6.1.4.1.65536.7.3, type: gauge } # 内存占用 %（于容器限额）
+      - { symbol: container_net_in_bps,  oid: .1.3.6.1.4.1.65536.7.4, type: gauge } # 容器入流量（字节/秒，全网卡之和）
+      - { symbol: container_net_out_bps, oid: .1.3.6.1.4.1.65536.7.5, type: gauge } # 容器出流量（字节/秒）
+
+triggers:
+  - name: CPU 使用率过高
+    expr: "{{host.cpu_util}} > 95"
+    for_duration: 120
+    severity: high
+    description: CPU 使用率持续 2 分钟超过 95%。
+  - name: 内存使用率过高
+    expr: "{{host.mem_used_pct}} > 90"
+    for_duration: 180
+    severity: average
+    description: 物理内存使用率持续 3 分钟超过 90%。
+  - name: 交换分区使用率过高
+    expr: "{{host.swap_used_pct}} > 90"
+    for_duration: 300
+    severity: average
+    description: 交换分区使用率持续 5 分钟超过 90%。
+  - name: 磁盘空间不足（任一挂载点）
+    expr: "{{host_fs.disk_used_pct}} > 90"
+    for_duration: 300
+    severity: warning
+    description: 任一文件系统使用率持续 5 分钟超过 90%（按挂载点逐实例评估）。
+  - name: 主机温度过高
+    expr: "{{host_sensors.temp}} > 80"
+    for_duration: 300
+    severity: average
+    description: 任一传感器温度持续 5 分钟超过 80°C（仅 Linux 上报）。
+
+cards:
+  - name: CPU
+    type: stat
+    series:
+      - { group: host, symbol: cpu_util, agg: first, label: 使用率, format: pct, unit: "%" }
+  - name: 内存
+    type: stat
+    series:
+      - { group: host, symbol: mem_used_pct, agg: first, label: 内存, format: pct, unit: "%" }
+      - { group: host, symbol: swap_used_pct, agg: first, label: 交换, format: pct, unit: "%" }
+  - name: 负载
+    type: stat
+    series:
+      - { group: host, symbol: load1, agg: first, label: 1分钟 }
+      - { group: host, symbol: load5, agg: first, label: 5分钟 }
+      - { group: host, symbol: load15, agg: first, label: 15分钟 }
+  - name: 系统
+    type: stat
+    series:
+      - { group: host, symbol: uptime, agg: first, label: 运行时长, format: duration }
+      - { group: host, symbol: processes, agg: first, label: 进程数 }
+      - { group: host, symbol: cpu_cores, agg: first, label: CPU核心 }
+  - name: CPU 使用率
+    type: chart
+    series:
+      - { group: host, symbol: cpu_util, label: CPU 使用率, format: pct, unit: "%", color: "#f59e0b" }
+      - { group: host, symbol: load1, label: 负载 (1m), color: "#3b82f6" }
+  - name: 内存用量
+    type: chart
+    series:
+      - { group: host, symbol: mem_used_pct, label: 内存使用率, format: pct, unit: "%", color: "#10b981" }
+      - { group: host, symbol: swap_used_pct, label: 交换使用率, format: pct, unit: "%", color: "#f43f5e" }
+  - name: 磁盘用量
+    type: chart
+    series:
+      - { group: host_fs, symbol: disk_used_pct, label: 已用, format: pct, unit: "%", color: "#8b5cf6" }
+  - name: 磁盘 IO
+    type: chart
+    series:
+      - { group: host_io, symbol: disk_read_bps, label: 读, format: bps, unit: "B/s", color: "#06b6d4" }
+      - { group: host_io, symbol: disk_write_bps, label: 写, format: bps, unit: "B/s", color: "#ef4444" }
+  - name: 网络汇总
+    type: chart
+    series:
+      - { group: host, symbol: net_in_bps_total, label: 入, format: bps, unit: "B/s", color: "#06b6d4" }
+      - { group: host, symbol: net_out_bps_total, label: 出, format: bps, unit: "B/s", color: "#ef4444" }
+  - name: 网络吞吐
+    type: chart
+    series:
+      - { group: host_net, symbol: net_in_bps, label: 入, format: bps, unit: "B/s", color: "#06b6d4" }
+      - { group: host_net, symbol: net_out_bps, label: 出, format: bps, unit: "B/s", color: "#ef4444" }
+  - name: 文件系统
+    type: table
+    source: { group: host_fs }
+    columns:
+      - { label: 挂载点, from: label, key: mountpoint }
+      - { label: 文件系统, from: label, key: fstype }
+      - { label: 设备, from: label, key: device }
+      - { label: 容量, from: metric, symbol: disk_total, unit: "B" }
+      - { label: 已用, from: metric, symbol: disk_used, unit: "B" }
+      - { label: 使用率, from: metric, symbol: disk_used_pct, unit: "%" }
+  - name: 网络接口
+    type: table
+    source: { group: host_net }
+    columns:
+      - { label: 接口, from: label, key: iface }
+      - { label: 入流量, from: metric, symbol: net_in_bps, unit: "B/s" }
+      - { label: 出流量, from: metric, symbol: net_out_bps, unit: "B/s" }
+  - name: 进程
+    type: table
+    source: { group: host_process }
+    columns:
+      - { label: 进程, from: label, key: pname }
+      - { label: 进程数, from: metric, symbol: proc_pids }
+      - { label: 内存, from: metric, symbol: proc_mem_rss, unit: "B" }
+      - { label: CPU, from: metric, symbol: proc_cpu_pct, unit: "%" }
+  - name: 容器
+    type: table
+    source: { group: host_docker }
+    columns:
+      - { label: 容器, from: label, key: cname }
+      - { label: 状态, from: label, key: status }
+      - { label: 镜像, from: label, key: image }
+      - { label: CPU, from: metric, symbol: container_cpu_pct, unit: "%" }
+      - { label: 内存, from: metric, symbol: container_mem_used, unit: "B" }
+      - { label: 内存占用, from: metric, symbol: container_mem_pct, unit: "%" }
+      - { label: 入, from: metric, symbol: container_net_in_bps, unit: "B/s" }
+      - { label: 出, from: metric, symbol: container_net_out_bps, unit: "B/s" }

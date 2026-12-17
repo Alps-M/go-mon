@@ -1,0 +1,9 @@
+#!/bin/bash
+# 更新回调：hub 镜像已重新载入，强制重建 hub 容器（数据卷 gomon-pgdata/gomon-config 保留）。
+# 若应用中心升级流程自身会重建容器，本脚本为幂等兜底。
+
+COMPOSE="${TRIM_APPDEST}/docker/docker-compose.yaml"
+if command -v docker >/dev/null 2>&1 && [ -f "$COMPOSE" ]; then
+  docker compose -f "$COMPOSE" up -d --force-recreate hub 2>/dev/null || true
+fi
+exit 0

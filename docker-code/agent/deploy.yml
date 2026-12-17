@@ -1,0 +1,106 @@
+# agent 部署：使用 build.yml 构建好的镜像，不包含构建配置；变量统一来自同目录 .env。
+#   cp .env.example .env && 修改后：docker compose -f deploy.yml up -d
+#
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+#  网络（三选一：文件内「模式 1/2/3」整段注释切换；切换后必须重建容器 up -d）
+#
+#  差异集中在主机面板「网卡」卡：host 视角 = 宿主真实物理网卡（ens33/eth0…），
+#  bridge/外部网络视角 = 容器自身网卡（独立的 eth0 + 虚拟 pair）。
+#  CPU、内存、磁盘 IO、uptime、温度（宿主内核 /proc 与 /sys）、文件系统真实挂载点
+#  （HOSTFS 挂载）、Docker 容器监控（docker.sock）三种模式同等真实，不受选择影响。
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+services:
+  agent:
+    # 镜像 tag 默认 latest：make docker-agent 构建后自动同步 latest 指向最新构建；
+    # .env 设 AGENT_IMAGE_TAG 为具体版本号可锁定回滚（兜底值与 .env.example 预设一致）
+    image: ${AGENT_IMAGE:-go-mon-agent}:${AGENT_IMAGE_TAG:-latest}
+    container_name: go-mon-agent
+    restart: unless-stopped
+
+    # ── 模式 1 · host 网络（当前启用）──────────────────────────────────
+    #   容器直通宿主网络栈：网卡卡采真实物理接口与吞吐（引擎默认白名单自动排
+    #   除 lo/docker0/br-*/veth）。同机 hub 的 AGENT_HUB_URL 可填
+    #   ws://<本机 IP>:8091/api/agent/ws 或 host.docker.internal（见 extra_hosts）。
+    #   ⚠ host 网络不支持 ports 端口映射（agent 无入站端口，无影响）。
+    # 切走时：注释掉本行，并放开模式 2 或模式 3 的两段 networks 行。
+    network_mode: host
+
+    # ── 模式 2 · bridge 自定义网络（隔离最干净）────────────────────────
+    #   需改两处：① 放开下面两行（并注释掉上面的 network_mode: host）
+    #            ② 文件末尾「networks 定义段」放开 bridge 写法
+    #   AGENT_HUB_URL：同机 hub 用 ws://host.docker.internal:8091/api/agent/ws
+    #                 （走 extra_hosts 的 host-gateway 映射）
+    #                 异机 hub 用 ws://<hub 主机 IP>:8091/api/agent/ws
+    #   ⚠ 宿主物理网卡不可见，「网卡」卡只有容器自身 eth0。
+    #networks:
+    #  - go-monty
+
+    # ── 模式 3 · 加入既有外部网络（同机 hub 已由另一份 compose 建网时）──
+    #   与模式 2 共用同一处：放开下面两行；文件末尾定义段换成 external 写法。
+    #   同一用户自定义网络内自带 DNS，AGENT_HUB_URL 可用容器名
+    #   （如 ws://go-mon-hub:8091/api/agent/ws）。
+    #   ⚠ 宿主物理网卡同样不可见。
+    #networks:
+    #  - go-monty
+
+    # host.docker.internal → 宿主 的映射：仅模式 2/3 需要；
+    # 模式 1 直通宿主网络栈，此映射用不到（引擎侧按需忽略，无碍）。
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    environment:
+      # hub 的 agent 互联端口（默认 8091，区分于 web 管理端口 8090）
+      # 令牌：自注册模式填 hub 的 .env 中 REGISTRATION_TOKEN（需同时配 AGENT_NAME）；
+      # 直连模式填 Web 注册签发的一次性令牌（不配 AGENT_NAME）。
+      # HUB/TOKEN 未配置时容器启动即报错退出（docker logs go-mon-agent 可见）
+      GOMON_AGENT_HUB: ${AGENT_HUB_URL:-}
+      GOMON_AGENT_TOKEN: ${AGENT_TOKEN:-}
+      # 自注册名称（留空 = 直连一次性令牌模式）
+      GOMON_AGENT_NAME: ${AGENT_NAME:-}
+      # 区域标注（显示在 Agent 页）
+      GOMON_AGENT_REGION: ${AGENT_REGION:-}
+      # 断链缓冲 SQLite 落盘（镜像默认已指向 /data/spool.db）
+      # 断链缓冲上限（超限清理最旧一半；超期自动清理）
+      GOMON_AGENT_SPOOL_MAX_SIZE_MB: ${SPOOL_MAX_SIZE_MB:-100}
+      GOMON_AGENT_SPOOL_MAX_AGE_HOURS: ${SPOOL_MAX_AGE_HOURS:-48}
+      # SNMP 采集参数（覆盖默认）
+      GOMON_SNMP_TIMEOUT_SECONDS: ${SNMP_TIMEOUT:-3}
+      GOMON_SNMP_RETRIES: ${SNMP_RETRIES:-2}
+      GOMON_SNMP_MAX_REPETITIONS: ${SNMP_MAX_REPETITIONS:-25}
+      # hub 自签名 TLS 时置 1 跳过证书校验
+      GOMON_AGENT_INSECURE_TLS: ${INSECURE_TLS:-0}
+      GOMON_AGENT_SPOOL_DB: /data/spool.db
+      # 主机自监控（Beszel 式，默认开启）：CPU/内存/磁盘 IO/uptime/温度读宿主内核 /proc 与 /sys；
+      # 文件系统按 HOSTFS 挂载采记宿主真实挂载点，网卡/容器/进程由网络模式与下方开关决定
+      GOMON_AGENT_HOST_MONITOR: ${HOST_MONITOR:-1}
+      GOMON_HOST_MONITOR_INTERVAL: ${HOST_MONITOR_INTERVAL:-15}
+      GOMON_HOST_MONITOR_NET_ALLOW: ${HOST_MONITOR_NET_ALLOW:-}
+      # Docker 容器监控：挂载 docker.sock 后生效（见 volumes 注释），不用设 HOST_MONITOR_DOCKER=-
+      GOMON_HOST_MONITOR_DOCKER: ${HOST_MONITOR_DOCKER:-}
+      # 宿主文件系统真实视角（宿主根只读挂载 /:/hostfs:ro + 路径告知 agent；留空 = 容器自身视图）
+      GOMON_HOSTMON_HOSTFS: ${HOST_FS:-/hostfs}
+
+    volumes:
+      - ${AGENT_DATA_DIR:-./data}/spool:/data
+      # 宿主根只读挂载：文件系统用量按宿主真实挂载点采计（需 HOST_FS=/hostfs）；
+      # 同时把宿主 /proc 挂进前缀内（<hostfs>/proc/mounts = 宿主真实挂载表）
+      - /:/hostfs:ro
+      - /proc:/hostfs/proc:ro
+      # Docker 容器监控：主机面板「容器」卡的数据源（不挂载则容器组为空）
+      - /var/run/docker.sock:/var/run/docker.sock
+
+    # 宿主进程视角（与网络模式无关）：真实宿主进程列表（/proc 全量）。
+    # pidns 隔离 = bridge 模式下进程卡只见容器自身，pid:host 后即宿主真值。
+    pid: "host"
+
+# ━━ networks 定义段（仅模式 2/3 启用时放开，并与服务侧 networks 行配套）━━━
+# 模式 2 · bridge 自定义网络：
+#networks:
+#  go-monty:
+#    driver: bridge
+#
+# 模式 3 · 外部网络（name 填 docker network ls 里既有的用户自定义网络）：
+#networks:
+#  go-monty:
+#    external: true
+#    name: <既有网络名>

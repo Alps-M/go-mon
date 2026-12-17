@@ -1,0 +1,1095 @@
+/* 全局设计系统：暗色/亮色双主题。
+   基调：氛围玻璃（Atmospheric Glass 演进版）——深空蓝渐变基底承载光晕能量，
+   卡片为半透明玻璃面（白 alpha 描边 + 顶部光泽线 + 软景深），浮层为真毛玻璃；
+   监控状态色承担全部色彩权重（NOC 纪律不变），品牌蓝 #2e8dff(暗)/#007aff(亮)，
+   1rem 同心圆角。绘图组件渲染逻辑不依赖本文件令牌以外的任何改动。 */
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: hsl(228 14% 7%);
+  --bg-panel: hsl(228 13% 10.5%);
+  --bg-hover: hsl(228 12% 17%);
+  --bg-muted: hsl(228 12% 19%);
+  --bg-input: hsl(228 13% 13.5%);
+  --border: hsl(228 10% 21%);
+  --border-strong: hsl(228 10% 31%);
+  --text: hsl(228 20% 97%);
+  --text-dim: hsl(228 8% 66%);
+  --accent: #2e8dff;
+  --accent-soft: rgba(46, 141, 255, 0.14);
+  --ok: #30d158;
+  --ok-soft: rgba(48, 209, 88, 0.13);
+  --warn: #ff9f0a;
+  --warn-soft: rgba(255, 159, 10, 0.13);
+  --err: #ff453a;
+  --err-soft: rgba(255, 69, 58, 0.13);
+  /* 玻璃语言：半透明面板 + 白 alpha 描边 + 顶部光泽线（Edge Definition / Shine） */
+  --glass-panel: color-mix(in srgb, var(--bg-panel) 78%, transparent);
+  --edge: rgba(255, 255, 255, 0.07);
+  --sheen: rgba(255, 255, 255, 0.055);
+  --glow: 0 4px 18px rgba(46, 141, 255, 0.32);
+  --shadow: inset 0 1px 0 var(--sheen), 0 0 0 1px var(--edge), 0 1px 2px rgba(0, 0, 0, 0.30), 0 3px 12px rgba(0, 0, 0, 0.20);
+  --shadow-md: inset 0 1px 0 var(--sheen), 0 0 0 1px var(--edge), 0 4px 10px rgba(0, 0, 0, 0.32), 0 14px 36px rgba(0, 0, 0, 0.26);
+  --shadow-lg: inset 0 1px 0 var(--sheen), 0 0 0 1px var(--edge), 0 4px 12px rgba(0, 0, 0, 0.40), 0 14px 40px rgba(0, 0, 0, 0.32), 0 32px 80px rgba(0, 0, 0, 0.30);
+  --radius: 1rem;
+  /* 毛玻璃条带（主顶栏与二级导航 page-head 共用，保证两条带颜色严格一致） */
+  --glass-bg: color-mix(in srgb, var(--bg-panel) 30%, transparent);
+  /* 沉浸式卡片玻璃（总览页动态背景上的毛玻璃面板） */
+  --glass-card: color-mix(in srgb, var(--bg-panel) 58%, transparent);
+  --glass-border: color-mix(in srgb, var(--border-strong) 55%, transparent);
+  --glass-hi: rgba(255, 255, 255, 0.055);
+  /* 同心圆角：内半径 = 外半径 − 嵌套间距（卡片内的次级面统一用 --radius-in） */
+  --gap-in: 4px;
+  --radius-in: calc(var(--radius) - var(--gap-in));
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: hsl(222 28% 95%);
+  --bg-panel: hsl(0 0% 100%);
+  --bg-hover: hsl(222 22% 92%);
+  --bg-muted: hsl(222 22% 92%);
+  --bg-input: hsl(0 0% 100%);
+  --border: hsl(222 16% 87%);
+  --border-strong: hsl(222 14% 76%);
+  --text: hsl(228 24% 11%);
+  --text-dim: hsl(228 10% 42%);
+  --accent: #007aff;
+  --accent-soft: rgba(0, 122, 255, 0.10);
+  /* 状态色取 Apple 无障碍变体（白底文字可读） */
+  --ok: #248a3d;
+  --ok-soft: rgba(52, 199, 89, 0.12);
+  --warn: #c93400;
+  --warn-soft: rgba(255, 149, 0, 0.12);
+  --err: #d70015;
+  --err-soft: rgba(255, 59, 48, 0.10);
+  /* 亮色玻璃语言：实白面 + 冷灰描边 + 顶部白光泽（柔化 hairline） */
+  --glass-panel: color-mix(in srgb, var(--bg-panel) 82%, transparent);
+  --edge: rgba(255, 255, 255, 0.9);
+  --sheen: rgba(255, 255, 255, 0.9);
+  --glow: 0 4px 16px rgba(0, 122, 255, 0.24);
+  --shadow: inset 0 1px 0 var(--sheen), 0 0 0 1px hsl(222 16% 84%), 0 1px 2px rgba(15, 23, 42, 0.04), 0 3px 10px rgba(15, 23, 42, 0.07);
+  --shadow-md: inset 0 1px 0 var(--sheen), 0 0 0 1px hsl(222 14% 82%), 0 4px 10px rgba(15, 23, 42, 0.07), 0 14px 32px rgba(15, 23, 42, 0.09);
+  --shadow-lg: inset 0 1px 0 var(--sheen), 0 0 0 1px hsl(222 14% 80%), 0 8px 20px rgba(15, 23, 42, 0.10), 0 24px 60px rgba(15, 23, 42, 0.12);
+  --radius: 1rem;
+  /* 毛玻璃条带（亮色同式） */
+  --glass-bg: color-mix(in srgb, var(--bg-panel) 30%, transparent);
+  /* 沉浸式卡片玻璃（亮色白玻璃：更高不透明度保证深色文字可读） */
+  --glass-card: color-mix(in srgb, var(--bg-panel) 64%, transparent);
+  --glass-border: color-mix(in srgb, var(--border-strong) 38%, transparent);
+  --glass-hi: rgba(255, 255, 255, 0.65);
+  /* 同心圆角（亮色同式） */
+  --gap-in: 4px;
+  --radius-in: calc(var(--radius) - var(--gap-in));
+}
+
+/* ── 氛围背景层：固定渐变 + 双光晕（Atmospheric 语言收敛版，不加噪声纹理）──
+   body::before 独立图层（z-index -1、pointer-events none）：滚动不跟随、零布局影响；
+   拓扑沉浸模式画布 fixed 铺底在本层之上（TopoMapView z-index 自管），天然被覆盖。 */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(56rem 36rem at 86% -12%, var(--halo-a) 0%, transparent 62%),
+    radial-gradient(64rem 44rem at -14% 112%, var(--halo-b) 0%, transparent 64%),
+    linear-gradient(180deg, var(--bg) 0%, var(--bg-deep) 100%);
+}
+:root, :root[data-theme='dark'] {
+  --halo-a: rgba(46, 141, 255, 0.10);
+  --halo-b: rgba(124, 82, 255, 0.075);
+  --bg-deep: hsl(230 16% 5%);
+}
+:root[data-theme='light'] {
+  --halo-a: rgba(0, 122, 255, 0.05);
+  --halo-b: rgba(124, 82, 255, 0.04);
+  --bg-deep: hsl(224 26% 92%);
+}
+
+* {
+  box-sizing: border-box;
+  /* 统一细滚动条（Firefox），webkit 单独定义 */
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+/* webkit 滚动条：细、圆角、融入主题 */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 6px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background-color: var(--text-dim); background-clip: padding-box; }
+::-webkit-scrollbar-corner { background: transparent; }
+
+html {
+  /* 基底色挂在 html 画布：body 改透明后 body::before 氛围层（z-index -1）才能透出 */
+  background: var(--bg);
+  scrollbar-gutter: stable;
+  /* 移动端基础质感：禁止 iOS 对文本自动放大、去除点击高亮闪块（原生 app 惯例） */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  background: transparent;
+  color: var(--text);
+  font: 14px/1.55 -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  /* 等宽数字：全站数值列/读数对齐位宽（表格、卡片、图表 DOM 注记均继承） */
+  font-variant-numeric: tabular-nums;
+}
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 20px;
+  height: 54px;
+  /* 滚动边缘效果（iOS 同款）：顶部时全透明与页面背景同色（无色差），
+     内容滚入后 body.is-scrolled 浮现毛玻璃，0.2s 过渡 */
+  background: transparent;
+  border-bottom: 1px solid transparent;
+  transition: background 0.2s ease, border-color 0.2s ease;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  /* 顶栏入场：0.22s 淡入下滑（克制的容器级动画） */
+  animation: header-in 0.22s ease-out;
+}
+body.is-scrolled .app-header {
+  background: var(--glass-bg);
+  border-bottom: 1px solid;
+  /* 渐隐分隔线：两端淡出（比全宽 hairline 更贴 Apple 导航条），border-image 只画底边 */
+  border-image: linear-gradient(90deg, transparent, var(--border) 12% 88%, transparent) 1;
+  backdrop-filter: blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+}
+/* 拓扑图视图沉浸模式：画布 fixed 全屏铺底、页面不滚动（is-scrolled 恒 false），
+   顶栏常显毛玻璃悬浮于画布之上（TopoMapView 挂载期由 body.topo-immersive 驱动，离开视图自动移除） */
+body.topo-immersive .app-header {
+  background: var(--glass-bg);
+  border-bottom: 1px solid;
+  border-image: linear-gradient(90deg, transparent, var(--border) 12% 88%, transparent) 1;
+  backdrop-filter: blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+}
+/* 沉浸模式隐藏滚动条，画布横向铺满视口（html scrollbar-gutter: stable 恒留槽，需一并取消）；
+   玻璃加实（30%→55%）：画布与顶栏同为 --bg 系，30% 几乎无容器感，导航/浮块需清晰边界 */
+body.topo-immersive {
+  overflow: hidden;
+  --glass-bg: color-mix(in srgb, var(--bg-panel) 55%, transparent);
+}
+html:has(body.topo-immersive) { scrollbar-gutter: auto; }
+@keyframes header-in { from { opacity: 0; transform: translateY(-8px); } }
+.app-header .logo { font-weight: 700; font-size: 15px; letter-spacing: 0.4px; }
+/* 品牌字辉光：accent 文字柔光（Atmospheric 强调语言，克制的 text-shadow） */
+.app-header .logo b { color: var(--accent); text-shadow: 0 0 12px var(--accent-soft); }
+.app-header nav { display: flex; gap: 4px; }
+.app-header nav a {
+  /* 导航项提亮（--text-dim 在暗色小字号下对比不足，用户感知为"导航消失"） */
+  color: color-mix(in srgb, var(--text) 80%, var(--bg));
+  padding: 6px 14px;
+  /* 胶囊分段控件式导航项（Apple segmented control 语言） */
+  border-radius: 999px;
+  font-size: 13px;
+  transition: color 0.15s, background 0.15s;
+}
+.app-header nav a:hover { color: var(--text); background: var(--bg-hover); text-decoration: none; }
+.app-header nav a.router-link-active { color: var(--accent); background: var(--accent-soft); font-weight: 600; box-shadow: 0 0 16px var(--accent-soft), inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent); }
+.app-header .spacer { flex: 1; }
+.icon-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 5px 9px;
+  cursor: pointer;
+  color: var(--text-dim);
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  transition: color 0.15s, background 0.15s, border-color 0.15s, transform 0.18s;
+}
+.icon-btn:hover { color: var(--text); border-color: var(--border-strong); background: var(--bg-hover); transform: scale(1.06); }
+
+.page { padding: 22px; max-width: 1500px; margin: 0 auto; }
+/* 宽屏（≥1920px）：内容区放宽至 1680px，2K/4K 大屏减少两侧留白（宽表格与网格受益） */
+@media (min-width: 1920px) {
+  .page { max-width: 1680px; }
+}
+
+.panel {
+  /* 玻璃面（L2 伪玻璃）：半透明 + 白 alpha 描边/光泽线由 --shadow 的 inset 层承担，
+     不用 backdrop-filter——设备卡可达数十张，全站 blur 有性能税 */
+  background: var(--glass-panel);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 18px;
+  margin-bottom: 18px;
+  /* 宽表格/内容超出面板时横向滚动而非撑破边框（各断点统一） */
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.panel > h3 {
+  margin: 0 0 14px;
+  font-size: 12px;
+  color: var(--text-dim);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+table.data { width: 100%; border-collapse: collapse; }
+table.data th, table.data td {
+  text-align: left;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+table.data th { color: var(--text-dim); font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+table.data tr:last-child td { border-bottom: none; }
+table.data tbody tr { transition: background 0.12s; }
+table.data tbody tr:hover td { background: var(--bg-hover); }
+/* hover 行左侧 accent 指示条：状态扫读锚点（P2，配合状态徽标提升可扫读性） */
+table.data tbody tr:hover td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+table.data td.wrap { white-space: normal; max-width: 420px; }
+
+/* 表单控件：统一高度 / 圆角 / 边框 / focus 环 */
+button, .btn {
+  background: var(--bg-panel);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: calc(var(--radius) - 3px);
+  padding: 0 14px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  font-size: 13px;
+  transition: border-color 0.12s, background 0.12s, box-shadow 0.12s, transform 0.08s ease;
+}
+button:hover { border-color: var(--accent); }
+/* 按压反馈（Apple press-in 触感）：统一 0.98 缩放；图标按钮更明显；禁用态不触发 */
+button:active { transform: scale(0.98); }
+.icon-btn:active { transform: scale(0.94); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+/* primary 辉光：悬停时品牌蓝柔光晕开（Atmospheric 强调语言），比 brightness 更有质感 */
+button.primary:hover {
+  box-shadow: var(--glow);
+  filter: brightness(1.06);
+}
+button.primary:active { box-shadow: none; }
+button.danger:hover { border-color: var(--err); color: var(--err); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+input, select, textarea {
+  background: var(--bg-input);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: calc(var(--radius) - 3px);
+  padding: 0 11px;
+  height: 34px;
+  font-size: 13px;
+  font-family: inherit;
+  width: 100%;
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+textarea { height: auto; padding: 9px 11px; resize: vertical; }
+select {
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' stroke='%23888' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  padding-right: 30px;
+}
+select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+/* option 下拉列表跟随主题（暗色主题下系统默认白底不一致） */
+select option {
+  background: var(--bg-panel);
+  color: var(--text);
+}
+select option:checked { background: var(--accent-soft); color: var(--accent); }
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+/* checkbox/radio 脱离 input 通配的块级尺寸（否则继承 width:100%/height:34px 变巨框），
+   原生控件 + accent-color 跟随主题主色（对齐 Apple 开关/勾选语义） */
+input[type='checkbox'],
+input[type='radio'] {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  margin: 0;
+  flex: 0 0 auto;
+  accent-color: var(--accent);
+  cursor: pointer;
+  box-shadow: none;
+}
+/* file input：容器沿用项目输入框样式，内部原生按钮重绘为项目按钮风格
+   （默认浏览器按钮在玻璃风弹窗中突兀，模板导入等弹窗统一观感） */
+input[type='file'] {
+  padding: 3px 8px 3px 3px;
+  cursor: pointer;
+  line-height: 1;
+  color: var(--text-dim);
+}
+input[type='file']::file-selector-button {
+  border: none;
+  border-radius: calc(var(--radius) - 6px);
+  background: var(--bg-muted);
+  color: var(--text);
+  padding: 6px 12px;
+  margin-right: 10px;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+input[type='file']::file-selector-button:hover { background: var(--bg-hover); }
+input[type='file']:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+input[type='file']:focus-visible::file-selector-button { outline: 2px solid var(--accent); outline-offset: 1px; }
+textarea.code {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre;
+  tab-size: 2;
+}
+
+/* ==========================================================================
+   统一下拉与弹出菜单样式（导航下拉、多选面板、通知面板共用）
+   圆角与面板/对话框一致（var(--radius)），项 hover 统一背景。
+   浮层类为 L3 真玻璃：backdrop blur + 高不透明面板色。
+   ========================================================================== */
+.popup-panel {
+  background: color-mix(in srgb, var(--bg-panel) 88%, transparent);
+  backdrop-filter: blur(24px) saturate(1.5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-md);
+  z-index: 130;
+  overflow: hidden;
+}
+.popup-list { padding: 4px 0; }
+/* 弹出菜单项：统一 padding/hover/圆角 */
+.popup-item {
+  display: flex; align-items: center; gap: 8px;
+  width: 100%; padding: 8px 14px;
+  background: none; border: none;
+  color: var(--text); font-size: 13px; cursor: pointer;
+  text-align: left; height: auto;
+  transition: background 0.12s;
+}
+.popup-item:hover { background: var(--bg-hover); }
+.popup-item.danger:hover { color: var(--err); }
+.popup-item.checked { color: var(--accent); }
+.popup-item input[type="checkbox"] { width: auto; height: auto; margin: 0; accent-color: var(--accent); }
+
+label.field { display: block; margin-bottom: 13px; }
+label.field > span { display: block; margin-bottom: 5px; color: var(--text-dim); font-size: 12px; font-weight: 500; letter-spacing: 0.01em; }
+/* 字段标题行：右侧内嵌链接式小按钮（如设备名称「获取」） */
+label.field > span.field-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.mini-link {
+  height: auto; padding: 0; border: 0; background: none;
+  color: var(--accent); font-size: 12px; cursor: pointer;
+}
+.mini-link:hover { text-decoration: underline; }
+.mini-link:disabled { opacity: .6; cursor: default; text-decoration: none; }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.badge.ok { background: var(--ok-soft); color: var(--ok); }
+.badge.err { background: var(--err-soft); color: var(--err); }
+.badge.warn { background: var(--warn-soft); color: var(--warn); }
+.badge.dim { background: var(--bg-muted); color: var(--text-dim); }
+
+/* 列表内启/停切换按钮（StatusToggle 组件统一使用；对齐 Zabbix 列表原地 Enable/Disable） */
+button.badge.status-toggle {
+  cursor: pointer;
+  border: 1px solid transparent;
+  font: inherit;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+button.badge.status-toggle:hover:not(:disabled) { box-shadow: 0 0 0 3px var(--bg-muted, rgba(128, 128, 128, 0.12)); transform: translateY(-1px); }
+button.badge.status-toggle:active:not(:disabled) { transform: translateY(0); }
+button.badge.status-toggle.dim:hover:not(:disabled) { box-shadow: 0 0 0 3px var(--accent-soft); } /* 禁用态 hover 泛蓝提示可启用 */
+button.badge.status-toggle:disabled { cursor: not-allowed; opacity: 0.55; }
+button.badge.status-toggle-sm { padding: 1px 8px; font-size: 11px; }
+
+/* Beszel 风格统计卡：小标签 + 大数字 */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.stat-card {
+  /* 玻璃面（L2，同 .panel）：半透明 + sheen/edge inset 层 */
+  background: var(--glass-panel);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 14px 18px;
+  /* 卡片 hover 微升（Atmospheric 悬浮语言，克制 1px） */
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.18s;
+}
+.stat-card:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+
+/* ── 视图内卡片统一玻璃化与 hover 微升（scoped 样式只引用令牌，这里统一覆写）──
+   .device-card（设备列表）/ .agent-card（Agent 列表）/ .mosaic-cell（铺平铺格）：
+   背景 var(--bg-panel) → 半透明玻璃面；入场动画体系不变。 */
+.device-card,
+.agent-card,
+.mosaic-cell {
+  background: var(--glass-panel);
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.18s;
+}
+.device-card:hover,
+.agent-card:hover,
+.mosaic-cell:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+/* 可点卡片按压态：与 hover 微升形成完整交互闭环 */
+.stat-card:active,
+.device-card:active,
+.agent-card:active,
+.mosaic-cell:active { transform: scale(0.995); }
+.stat-card .stat-label { font-size: 12px; font-weight: 500; color: var(--text-dim); display: flex; align-items: center; gap: 6px; }
+.stat-card .stat-value { font-size: 24px; font-weight: 700; letter-spacing: -0.3px; line-height: 1.2; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.stat-card .stat-value .stat-unit { font-size: 13px; font-weight: 500; color: var(--text-dim); margin-left: 3px; }
+.stat-card .stat-sub { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+
+.dialog-mask {
+  position: fixed; inset: 0;
+  /* 径向暗角：中心稍透、边缘更深，视线被压向弹窗（比平铺纯黑更有景深） */
+  background: radial-gradient(120% 120% at 50% 38%, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.62));
+  /* 弹窗时全页轻模糊：现代浮层惯例，景深聚焦弹窗内容 */
+  backdrop-filter: blur(6px) saturate(1.2);
+  -webkit-backdrop-filter: blur(6px) saturate(1.2);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 100;
+  animation: fadeIn 0.15s ease-out;
+}
+.dialog {
+  --dlg-pad: 22px;
+  /* L3 真玻璃：浮层类数量恒定，backdrop blur 无性能税 */
+  background: color-mix(in srgb, var(--bg-panel) 88%, transparent);
+  backdrop-filter: blur(32px) saturate(1.5);
+  -webkit-backdrop-filter: blur(32px) saturate(1.5);
+  border-radius: 20px;
+  /* 浮起感四层：玻璃描边 + 顶部光泽线 + 远投影 + 近投影（与卡片语言同源、量级放大） */
+  box-shadow:
+    0 0 0 1px var(--edge),
+    inset 0 1px 0 var(--sheen),
+    0 24px 64px -16px rgba(0, 0, 0, 0.42),
+    0 8px 24px -8px rgba(0, 0, 0, 0.28);
+  padding: var(--dlg-pad);
+  width: 480px;
+  max-height: 88vh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  /* 弹窗进入动效：sheet 滑入感（iOS cubic-bezier 近似弹簧），比缩放弹出更稳重 */
+  animation: dialogIn 0.22s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.dialog.wide { width: 720px; }
+.dialog.fullscreen {
+  width: min(900px, 96vw);
+  max-height: 92vh;
+  padding: 0;
+  overflow: hidden;
+}
+/* 弹窗标题：两端渐隐 hairline（与吸顶带同一分隔语言），标题区与表单区层次分明 */
+.dialog h2 {
+  margin: 0 0 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid;
+  border-image: linear-gradient(90deg, transparent, var(--border) 8% 92%, transparent) 1;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: 0.2px;
+  flex: none;
+}
+/* fullscreen 头部自带 fs-header 分隔，不重复加线 */
+.dialog.fullscreen h2 { border-bottom: 0; padding-bottom: 0; margin: 0; }
+.dialog-actions { text-align: right; margin-top: 18px; }
+/* 操作按钮：最小可触达宽度 + 10px 间距节奏（Apple 按钮组），主次分明不拥挤 */
+.dialog-actions button { min-width: 84px; }
+.dialog-actions button + button { margin-left: 10px; }
+/* 普通对话框底部操作区吸底：内容超长时整体滚动，保存/取消按钮始终可见；
+   下外边距吃掉弹窗底部内边距——无论内容是否满屏，操作区都齐平弹窗下边框，
+   消除「卡中卡」灰条（阴影观感断裂的根源）；背景渐显覆盖滚过内容 */
+.dialog:not(.fullscreen) > .dialog-actions {
+  position: sticky;
+  bottom: calc(-1 * var(--dlg-pad));
+  margin: 18px calc(-1 * var(--dlg-pad)) calc(-1 * var(--dlg-pad));
+  padding: 14px var(--dlg-pad) 18px;
+  background: linear-gradient(180deg, transparent, var(--bg-panel) 55%);
+  border-top: 1px solid;
+  border-image: linear-gradient(90deg, transparent, var(--border) 8% 92%, transparent) 1;
+  border-radius: 0 0 20px 20px;
+}
+
+/* fullscreen 对话框：头部固定、内容滚动、底部固定（解决编辑框无法上下滑动） */
+.dialog.fullscreen .fs-header {
+  padding: 18px 24px 14px;
+  border-bottom: 1px solid;
+  border-image: linear-gradient(90deg, transparent, var(--border) 6% 94%, transparent) 1;
+  flex: none;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap; /* 错误汇总条（flex-basis:100%）换行占整行 */
+}
+.dialog.fullscreen .fs-header h2 { margin: 0; font-size: 16px; }
+.dialog.fullscreen .fs-header .fs-actions { display: flex; gap: 8px; flex: none; }
+.dialog.fullscreen .fs-body {
+  flex: 1; overflow-y: auto; padding: 20px 24px;
+}
+.dialog.fullscreen .fs-body .error-text { margin-top: 4px; }
+.dialog.fullscreen .fs-footer {
+  padding: 14px 24px;
+  border-top: 1px solid;
+  border-image: linear-gradient(90deg, transparent, var(--border) 6% 94%, transparent) 1;
+  flex: none;
+  display: flex; justify-content: flex-end; gap: 10px;
+}
+
+.range-group { display: inline-flex; gap: 6px; }
+.range-group button { padding: 0 12px; font-size: 12.5px; }
+.range-group button.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+.error-text { color: var(--err); font-size: 13px; }
+/* 返回顶部浮标：滚动超过阈值后右下角淡入（BackToTop.vue，GitHub/Grafana 通行做法）。
+   z-index 30 高于普通内容、低于弹窗层（弹窗打开时被遮罩自然盖住） */
+.back-to-top {
+  position: fixed;
+  right: 28px;
+  bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg-panel, var(--bg-muted));
+  color: var(--fg-muted);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+  transition: opacity 0.2s, transform 0.2s, visibility 0.2s, color 0.15s, border-color 0.15s;
+  z-index: 30;
+}
+.back-to-top.show {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+.back-to-top:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+/* 吸顶头部内的错误汇总条：随 page-head 吸顶，滚动全程可见（对齐 Zabbix 顶部错误条） */
+.error-banner {
+  flex-basis: 100%;
+  margin-top: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--err);
+  border-left-width: 3px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--err) 8%, transparent);
+  color: var(--err);
+  font-size: 12.5px;
+}
+/* 校验失败字段：红框突出 + 字段下方错误文案（useFormErrors.js 标记，输入自动清除） */
+.field-error > input,
+.field-error select,
+.field-error textarea {
+  border-color: var(--err) !important;
+}
+/* 下拉选择器无 border（ring 示能），校验失败用 ring 变红 */
+.field-error .ddsel-trigger { box-shadow: 0 0 0 1px var(--err) !important; }
+
+/* —— 编辑器查询行的列宽阶梯（全局：规则目标在多根子组件内部，scoped 属性够不到 ——
+   贴合内容定宽、彼此差异分明：图例/列标题吃余、组112、指标150、宏110、条件94、图标84、单位64） */
+.inline-row .ddsel-trigger { flex: 1 1 120px; min-width: 0; width: auto; }
+.inline-row .grow-sm { flex: 1 1 150px; }
+.inline-row .w-group { flex: 0 1 112px; }
+.inline-row .w-metric { flex: 0 1 150px; }
+.inline-row .w-op { flex: 0 0 94px; }
+.inline-row .narrow { flex: 0 0 84px; }
+.inline-row .w-unit { flex: 0 0 64px; }
+.inline-row .fit-sm { flex: 0 1 110px; }
+@media (max-width: 768px) {
+  .inline-row .ddsel-trigger { width: 100% !important; flex: none !important; }
+}
+/* Alerts 动作条件行 */
+.cond-row .ddsel-trigger { min-width: 150px; }
+@media (max-width: 768px) {
+  .cond-row .ddsel-trigger { min-width: 0; flex: 1 1 140px; }
+}
+/* —— rate 卡过滤行 12.5px（全局：过滤行下拉在子组件内部） —— */
+.filter-row .ddsel-trigger { font-size: 12.5px; }
+/* 表达式助手的插入选择器（28px 小行高） */
+.eh-select { height: 28px; max-width: 230px; font-size: 12px; }
+.field-error-msg {
+  margin-top: 4px;
+  color: var(--err);
+  font-size: 12px;
+}
+.hint { color: var(--text-dim); font-size: 12px; }
+/* Hint 悬浮提示图标（Zabbix 表单 ⓘ 惯例）：字段/功能描述收敛为「!」小图标，
+   悬浮/聚焦弹出气泡显示全文——替代直接铺陈的长描述，节省版面。
+   图标 inline 跟随标签文字；气泡由组件 Teleport 到 body 并以 fixed 定位
+   （悬浮层惯例）：全局最高层级、脱离文档流，不受卡片/面板 overflow 裁剪、
+   不挤占容器内内容；视口防溢出与上下翻转逻辑见 Hint.vue。深浅主题均走面板变量。 */
+.hint-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin: 0 0 1px 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  color: var(--text-dim);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: help;
+  vertical-align: middle;
+  flex: none;
+  user-select: none;
+}
+.hint-ic:hover,
+.hint-ic:focus-visible {
+  color: var(--text);
+  border-color: var(--text-dim);
+}
+.hint-pop {
+  position: fixed;
+  z-index: 2000; /* 高于站内弹窗/浮层（≤1000），保证说明气泡全局最上层 */
+  width: max-content;
+  max-width: 360px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-md);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+  text-align: left;
+  white-space: normal;
+  cursor: default;
+}
+.mono { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 12px; }
+/* page-head 全站吸顶：编辑长表单时保存/另存为/返回按钮始终在右上角可见。
+   停靠点 top:54px 紧贴吸顶顶栏 .app-header（height 54 含底边框）下缘——
+   若改顶栏高度需同步此处；z-index 20 低于弹窗层（100/130）；
+   玻璃背景防止内容穿透；窄屏顶栏高度 auto 不可预知，媒体查询内取消吸顶。 */
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap; /* 错误汇总条（flex-basis:100%）换行占整行 */
+  position: sticky;
+  top: 54px;
+  z-index: 20;
+  /* 滚动边缘效果：与主顶栏同步——顶部全透明与页面背景同色（无色差），
+     内容滚入后 body.is-scrolled 浮现同一 --glass-bg 毛玻璃，0.2s 过渡两带始终一致 */
+  background: transparent;
+  transition: background 0.2s ease;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+}
+body.is-scrolled .page-head {
+  background: var(--glass-bg);
+  border-bottom: 1px solid;
+  border-image: linear-gradient(90deg, transparent, var(--border) 12% 88%, transparent) 1;
+  backdrop-filter: blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+}
+
+/* ── 图表放大浮层头部宽度分配（DeviceDetail chart-lens）─────────────────
+   全局规则：DropdownSelect 根按钮不携带父组件 scoped 属性，DeviceDetail 里
+   的 scoped 写法实测不命中（实例下拉 width:100% 撑到 456px 挤压标题），故放全局。
+   实例下拉：宽随内容自适应（120~280px），紧跟标题居左，过长内部省略（弹层仍显全名） */
+.chart-lens-head .chart-lens-back { white-space: nowrap; flex-shrink: 0; }
+.chart-lens-head .card-instance-select { flex: 0 0 auto; width: auto; min-width: 120px; max-width: 280px; }
+.chart-lens-head .hint { white-space: nowrap; flex-shrink: 0; }
+.page-head h1 { font-size: 17px; font-weight: 650; letter-spacing: -0.2px; margin: 0; }
+/* 标题平衡换行：多词标题不出现孤字尾行（所有层级标题全局生效） */
+h1, h2, h3, h4, h5, h6 { text-wrap: balance; }
+
+/* 主题切换过渡：仅切换窗口内（theme.js 挂载 350ms）对颜色类属性全局平滑过渡，
+   不含布局属性（width/transform 不动），结束后移除避免拖慢日常 hover 交互 */
+html.theme-switching,
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: background-color 0.28s ease, color 0.28s ease, border-color 0.28s ease,
+    fill 0.28s ease, stroke 0.28s ease, box-shadow 0.28s ease !important;
+}
+.page-head .actions { display: flex; gap: 8px; }
+
+/* ── 二级导航 .tabs（Apple segmented control）：页面内职责分页切换 ──
+   Alerts（动作/问题/媒介）、GlobalVars、TemplateEdit（采集配置/展示卡片）共用。
+   相邻按钮共享圆角拼成分段控件；选中态 accent 描边 + 柔光底。
+   首尾按钮外侧圆角（任意 tab 数成立），中间按钮全直角。 */
+.tabs { display: flex; gap: 4px; align-items: center; margin-bottom: 12px; }
+.tabs button { border-radius: 0; }
+.tabs button:first-of-type { border-radius: 8px 0 0 8px; }
+.tabs button:last-of-type { border-radius: 0 8px 8px 0; }
+.tabs button.on {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 14px var(--accent-soft);
+}
+
+/* 复选选择列表（替代原生 multiple select：点击即选，无需 Ctrl） */
+.check-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 4px 12px;
+  max-height: 132px;
+  overflow-y: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: calc(var(--radius) - 3px);
+  padding: 8px 10px;
+  background: var(--bg-input);
+}
+.check-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  font-size: 13px;
+  padding: 2px 0;
+  border-radius: 5px;
+}
+.check-item:hover { color: var(--accent); }
+.check-item input { width: auto; height: auto; margin: 0; accent-color: var(--accent); }
+
+/* 单选按钮组（模式切换） */
+.radio-group { display: flex; gap: 16px; }
+.radio-item {
+  display: flex; align-items: center; gap: 6px;
+  cursor: pointer; font-size: 13px; padding: 4px 0;
+}
+.radio-item input { width: auto; height: auto; margin: 0; accent-color: var(--accent); }
+
+/* ==========================================================================
+   移动端适配（≤768px）
+   ========================================================================== */
+@media (max-width: 768px) {
+  /* header：单行恒高 44px（导航横向滚动由 App.vue 管理），page-head 吸顶停靠点可预测 */
+  .app-header { padding: 0 10px; gap: 6px; height: 44px; min-height: 44px; flex-wrap: nowrap; }
+  /* 仅 header 内的图标按钮缩小（右上角通知/主题/个人中心），
+     页面内的 .icon-btn 保持与桌面一致 */
+  .app-header .icon-btn { padding: 6px 7px; font-size: 12px; min-width: 30px; min-height: 30px; }
+
+  /* 页面内边距收紧 */
+  .page { padding: 10px; max-width: 100%; }
+
+  /* panel：padding 收紧 */
+  .panel { padding: 12px; margin-bottom: 12px; }
+
+  /* 表格：容器横向滚动，th/td 缩小 */
+  .panel { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table.data { min-width: 600px; }
+  table.data th, table.data td { padding: 7px 8px; font-size: 12.5px; }
+  table.data td.wrap { max-width: 240px; }
+
+  /* page-head：标题与操作按钮换行；移动端顶栏已恒高 44px，吸顶停靠点恢复可预测 */
+  .page-head { flex-wrap: wrap; gap: 8px; position: sticky; top: 44px; }
+  .page-head h1 { font-size: 16px; }
+  .page-head .actions { flex-wrap: wrap; gap: 6px; width: 100%; }
+  .page-head .actions select, .page-head .actions .ddsel-trigger { width: auto !important; min-width: 120px; }
+
+  /* 按钮：触摸友好 */
+  button, .btn { height: 36px; padding: 0 12px; font-size: 13px; }
+  button.primary { height: 36px; }
+
+  /* 输入：防 iOS 缩放（≥16px）*/
+  input, select, textarea, .ddsel-trigger { font-size: 16px; height: 38px; }
+  textarea { height: auto; }
+
+  /* 统计卡：2 列 */
+  .stat-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .stat-card { padding: 10px 12px; }
+  .stat-card .stat-value { font-size: 18px; }
+  .stat-card .stat-label { font-size: 11px; }
+
+  /* 返回顶部浮标：贴角收紧 */
+  .back-to-top { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+
+  /* 对话框：全宽、贴底 */
+  .dialog-mask { align-items: flex-end; }
+  .dialog {
+    --dlg-pad: 16px;
+    width: 100% !important;
+    max-width: 100vw;
+    max-height: 90vh;
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+  .dialog.wide { width: 100% !important; }
+  .dialog.fullscreen { width: 100% !important; max-width: 100vw; max-height: 92vh; border-radius: var(--radius) var(--radius) 0 0; }
+  .dialog.fullscreen .fs-header { padding: 14px 16px 10px; flex-wrap: wrap; }
+  .dialog.fullscreen .fs-body { padding: 14px 16px; }
+  .dialog.fullscreen .fs-footer { padding: 12px 16px; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding-bottom: env(safe-area-inset-bottom, 0px); }
+
+  /* 复选列表：单列 */
+  .check-list { grid-template-columns: 1fr; max-height: 180px; }
+
+  /* 单选按钮组 */
+  .radio-group { flex-wrap: wrap; gap: 10px; }
+
+  /* 设备卡片网格 */
+  .device-grid { grid-template-columns: 1fr; gap: 10px; }
+  .device-card { min-width: 0; }
+  .device-card .card-head { padding: 8px 10px; }
+  .device-card .card-body { padding: 10px 12px; }
+
+  /* 发现卡片网格 */
+  .discover-grid { grid-template-columns: 1fr; }
+
+  /* 扫描行：垂直排列 */
+  .scan-row { flex-direction: column; align-items: stretch; gap: 8px; }
+  .scan-row .field { max-width: 100% !important; flex: none !important; }
+  .scan-row button { width: 100%; }
+
+  /* 图表工具栏 */
+  .chart-toolbar { flex-wrap: wrap; gap: 8px; }
+  .chart-toolbar select, .chart-toolbar .ddsel-trigger { width: 100% !important; }
+  .chart-toolbar .range-group { flex-wrap: wrap; }
+  .chart-toolbar .custom-range { width: 100%; }
+  .chart-toolbar .custom-range input[type="datetime-local"] { width: 100%; flex: 1; }
+  .chart-toolbar .refresh-group { width: 100%; justify-content: flex-start; }
+
+  /* 通知面板 */
+  .notif-panel { width: calc(100vw - 20px) !important; right: -10px; }
+
+  /* 分组管理菜单 */
+  .group-menu { min-width: 200px; right: 0; left: auto; }
+
+  /* 表单行 */
+  .form-row { flex-direction: column; align-items: stretch; gap: 8px; }
+  .form-row .field { flex: none !important; max-width: 100% !important; }
+
+  /* multiselect 下拉 */
+  .multiselect-options { max-height: 180px; }
+
+  /* 登录页 */
+  .login-wrap { padding: 20px 16px; }
+}
+
+/* 小屏（≤480px）进一步收紧 */
+@media (max-width: 480px) {
+  .page { padding: 8px; }
+  .panel { padding: 10px; margin-bottom: 10px; }
+
+  /* header */
+  .app-header { gap: 4px; padding: 0 8px; height: 40px; min-height: 40px; }
+  .app-header .logo { font-size: 13px; }
+  .app-header nav a { padding: 3px 5px; font-size: 11px; }
+
+  /* page-head：小屏顶栏 40px，停靠点同步 */
+  .page-head { top: 40px; }
+
+  /* 统计卡：单列 */
+  .stat-grid { grid-template-columns: 1fr; gap: 8px; }
+  .stat-card { padding: 10px 12px; }
+  .stat-card .stat-value { font-size: 16px; }
+
+  /* 表格最小宽度降低 */
+  table.data { min-width: 400px; }
+  table.data th, table.data td { padding: 5px 5px; font-size: 11px; }
+
+  /* 卡片网格单列 */
+  .device-grid { grid-template-columns: 1fr; }
+
+  /* 图表区域收紧 */
+  .chart-toolbar { flex-direction: column; align-items: stretch; gap: 6px; }
+  .chart-toolbar select, .chart-toolbar .ddsel-trigger { width: 100% !important; }
+  .range-group { flex-wrap: wrap; }
+  .range-group button { padding: 0 8px; font-size: 11px; }
+
+  /* 对话框 */
+  .dialog { padding: 12px; }
+  .dialog h2 { font-size: 14px; }
+  .dialog-actions button { font-size: 12px; padding: 0 12px; }
+
+  /* 按钮 */
+  button, .btn { height: 34px; padding: 0 10px; font-size: 12px; }
+
+  /* page-head */
+  .page-head h1 { font-size: 15px; }
+
+  /* 通知面板 */
+  .notif-panel { width: calc(100vw - 16px) !important; right: -8px; }
+
+  /* 分组菜单 */
+  .group-menu { min-width: 160px; }
+}
+
+/* 标签式选择器（模板多选，替代 check-list 的复选框网格） */
+.template-picker { display: flex; flex-wrap: wrap; gap: 8px; }
+.template-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 14px; border-radius: 999px;
+  border: 1px solid var(--border-strong); background: var(--bg-input);
+  cursor: pointer; font-size: 13px; transition: all 0.12s;
+}
+.template-chip:hover { border-color: var(--accent); }
+.template-chip.checked { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.template-chip input { display: none; }
+.chip-tag { font-size: 10px; padding: 1px 6px; border-radius: 4px; background: var(--bg-muted); color: var(--text-dim); }
+
+/* 批量操作栏（Zabbix 风格列表批量管理）：选中行后显示于表格上方，轻量贴合面板（不做强调色大边框） */
+.batch-bar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 6px 10px; margin-bottom: 8px;
+  background: var(--glass-panel);
+  border-radius: var(--radius-in);
+  box-shadow: inset 0 1px 0 var(--sheen), 0 0 0 1px var(--edge);
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+.batch-bar b { color: var(--text); font-weight: 600; }
+.batch-bar .spacer { flex: 1; }
+
+/* 复选框列（表头全选 + 行选择）：accent-color 跟随主题色，尺寸与表格行协调 */
+.col-check { width: 1%; white-space: nowrap; text-align: center; }
+.col-check input[type='checkbox'] {
+  width: 15px; height: 15px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  vertical-align: middle;
+}
+.col-check input[type='checkbox']:disabled { cursor: not-allowed; opacity: 0.35; }
+
+/* ============================================================
+   全局动效（参考 GitHub / Linear / Radix 的克制风格）：
+   统一时长与缓动曲线，只做进入类微动效，不干扰操作；
+   prefers-reduced-motion 时全部禁用。
+   ============================================================ */
+
+/* 关键帧：淡入 / 上浮进入 / 弹窗弹出 / 批量栏下滑 */
+@keyframes fadeIn {
+  from { opacity: 0; }
+}
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes dialogIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 骨架屏工具类（P2）：数据加载中的面板级占位。shimmer 扫光 1.4s 循环；
+   prefers-reduced-motion 全局规则已把动画压到 0.01ms（等效静态灰块） */
+.skeleton {
+  background: linear-gradient(100deg, var(--bg-muted) 40%, var(--bg-hover) 50%, var(--bg-muted) 60%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+  border-radius: var(--radius-in);
+}
+@keyframes shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+/* 卡片错开入场：统一 40ms 步进（Apple 惯例 30–50ms；1–11 张逐个落位，其余齐步），
+   覆盖统计卡/设备卡/Agent 卡/铺平铺格与页面顶部面板；prefers-reduced-motion 全禁 */
+.stat-card,
+.device-card,
+.agent-card,
+.mosaic-cell,
+.page > .panel {
+  animation: fadeUp 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.stat-card:nth-child(1), .device-card:nth-child(1), .agent-card:nth-child(1), .mosaic-cell:nth-child(1), .page > .panel:nth-child(1) { animation-delay: 0s; }
+.stat-card:nth-child(2), .device-card:nth-child(2), .agent-card:nth-child(2), .mosaic-cell:nth-child(2), .page > .panel:nth-child(2) { animation-delay: 0.04s; }
+.stat-card:nth-child(3), .device-card:nth-child(3), .agent-card:nth-child(3), .mosaic-cell:nth-child(3), .page > .panel:nth-child(3) { animation-delay: 0.08s; }
+.stat-card:nth-child(4), .device-card:nth-child(4), .agent-card:nth-child(4), .mosaic-cell:nth-child(4), .page > .panel:nth-child(4) { animation-delay: 0.12s; }
+.stat-card:nth-child(5), .device-card:nth-child(5), .agent-card:nth-child(5), .mosaic-cell:nth-child(5), .page > .panel:nth-child(5) { animation-delay: 0.16s; }
+.stat-card:nth-child(6), .device-card:nth-child(6), .agent-card:nth-child(6), .mosaic-cell:nth-child(6), .page > .panel:nth-child(6) { animation-delay: 0.2s; }
+.stat-card:nth-child(7), .device-card:nth-child(7), .agent-card:nth-child(7), .mosaic-cell:nth-child(7), .page > .panel:nth-child(7) { animation-delay: 0.24s; }
+.stat-card:nth-child(8), .device-card:nth-child(8), .agent-card:nth-child(8), .mosaic-cell:nth-child(8), .page > .panel:nth-child(8) { animation-delay: 0.28s; }
+.stat-card:nth-child(9), .device-card:nth-child(9), .agent-card:nth-child(9), .mosaic-cell:nth-child(9), .page > .panel:nth-child(9) { animation-delay: 0.32s; }
+.stat-card:nth-child(10), .device-card:nth-child(10), .agent-card:nth-child(10), .mosaic-cell:nth-child(10), .page > .panel:nth-child(10) { animation-delay: 0.36s; }
+.stat-card:nth-child(n + 11), .device-card:nth-child(n + 11), .agent-card:nth-child(n + 11), .mosaic-cell:nth-child(n + 11), .page > .panel:nth-child(n + 11) { animation-delay: 0.4s; }
+
+/* 批量操作栏：勾选出现时下滑淡入 */
+.batch-bar { animation: slideDown 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* 系统开启"减弱动态效果"时禁用所有动画与过渡（无障碍标配） */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* 报表图形选择列表：纵向排列可滚动，与设备面板图形列表对应 */
+.graph-list { flex-direction: column; flex-wrap: nowrap; gap: 2px; max-height: 240px; overflow-y: auto; padding: 4px; box-shadow: 0 0 0 1px var(--border); border-radius: var(--radius-in); }
+.graph-list .check-item { width: 100%; justify-content: flex-start; }
+.graph-list .check-item .hint { margin-left: auto; }
+
+/* 报表：图形选择表与发送记录表（Zabbix 列表风格） */
+.graph-table-wrap { margin-top: 6px; max-height: 260px; overflow-y: auto; box-shadow: 0 0 0 1px var(--border); border-radius: var(--radius-in); }
+.graph-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.graph-table th, .graph-table td { padding: 6px 10px; text-align: left; border-bottom: 1px solid var(--border, #e5e7eb); }
+.graph-table thead th { background: var(--panel-head, rgba(59,130,246,.06)); font-weight: 600; position: sticky; top: 0; }
+.graph-table tbody tr:nth-child(even) { background: var(--row-alt, rgba(127,127,127,.04)); }
+.graph-table tbody tr:hover { background: var(--accent-soft, rgba(59,130,246,.1)); cursor: pointer; }
+.graph-table td.graph-val { text-align: right; white-space: nowrap; }
+.graph-table td.graph-val b { color: var(--accent, #3b82f6); }
+.graph-table tbody tr.picked .graph-name { font-weight: 700; }
+.graph-table .nowrap { white-space: nowrap; }
+.graph-table .ok-text { color: var(--ok); }
+.graph-table .fail-text { color: var(--err); }
+
+/* 主机自监控设备徽标（agent hostmon 设备，Beszel 式） */
+.badge.kind-host {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: none;
+  font-weight: 600;
+}

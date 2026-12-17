@@ -1,0 +1,56 @@
+# hub 部署：使用 build.yml 构建好的镜像，不包含构建配置；变量统一来自同目录 .env。
+#   cp .env.example .env && 修改后：docker compose -f deploy.yml up -d
+services:
+  db:
+    image: timescale/timescaledb:latest-pg18
+    container_name: go-mon-hub-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-go-mon}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-go-mon}
+      POSTGRES_DB: ${POSTGRES_DB:-go-mon}
+      PGDATA: /home/postgres/pgdata/data
+    volumes:
+      - ${HUB_DATA_DIR:-./data}/postgres-tsdb:/home/postgres/pgdata
+    ports:
+      # 宿主调试/DB 集成测试入口；容器内 hub 经服务名 db:5432 访问，不经此映射
+      - "${TSDB_HOST_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-go-mon}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  hub:
+    image: ${HUB_IMAGE:-go-mon-hub}:${HUB_IMAGE_TAG:-local}
+    container_name: go-mon-hub
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      GOMON_DATABASE_URL: postgres://${POSTGRES_USER:-go-mon}:${POSTGRES_PASSWORD:-go-mon}@db:5432/${POSTGRES_DB:-go-mon}?sslmode=disable
+      # 初始 admin 密码：仅数据库首启生效，留空则首启生成随机密码（打印在 hub 日志）
+      GOMON_ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # agent 自注册密钥：agent 侧 AGENT_TOKEN 填同一值即可自动注册，留空关闭
+      GOMON_AGENT_REGISTRATION_TOKEN: ${REGISTRATION_TOKEN:-}
+      # 主机自监控（Beszel 式，默认开启）：容器内 CPU/内存/磁盘 IO/uptime 读宿主内核 /proc，
+      # 文件系统与网卡为容器自身视图（桥接网络）
+      GOMON_HOST_MONITOR: ${HOST_MONITOR:-1}
+      GOMON_HOST_MONITOR_INTERVAL: ${HOST_MONITOR_INTERVAL:-15}
+      GOMON_HOST_MONITOR_NET_ALLOW: ${HOST_MONITOR_NET_ALLOW:-}
+      # Docker 容器监控（host 设备「容器」卡片）：主机面板显示运行中容器的 CPU/内存/网络。
+      # 默认走 unix 套接字；需同时放开下方 volumes 注释行挂载 docker.sock；
+      # HOST_MONITOR_DOCKER=- 可整体关闭容器监控
+      GOMON_HOST_MONITOR_DOCKER: ${HOST_MONITOR_DOCKER:-}
+      # 容器内监听端口跟随 .env 对外端口（同名映射）：/api/health 下发的 agent_ws_port
+      # 始终与真实对外端口一致，Web 一键部署命令自动正确
+      GOMON_HTTP_ADDR: ":${HUB_WEB_PORT:-8090}"
+      GOMON_AGENT_HTTP_ADDR: ":${HUB_AGENT_PORT:-8091}"
+    ports:
+      - "${HUB_WEB_PORT:-8090}:${HUB_WEB_PORT:-8090}"
+      - "${HUB_AGENT_PORT:-8091}:${HUB_AGENT_PORT:-8091}"
+    # 容器监控（主机面板「容器」卡片）：挂载 docker.sock 后 hostmon 经 Docker Engine API
+    # 读取运行中容器的 CPU/内存/网络指标。需要时取消下方注释（不需要则设 HOST_MONITOR_DOCKER=- 关闭）。
+    # volumes:
+    #   - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped

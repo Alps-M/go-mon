@@ -1,0 +1,29 @@
+#!/bin/bash
+# go-mon fpk 生命周期主脚本（docker 应用：启停由飞牛应用中心按 compose 管理，
+# main 只负责状态检查；启动状态取 hub 容器）。
+
+CONTAINER_NAME="gomon-hub"
+
+is_running() {
+  docker inspect "$CONTAINER_NAME" 2>/dev/null | grep -q '"Status": "running"'
+}
+
+case "$1" in
+  start)
+    # 启动由应用中心执行 docker-project 完成
+    exit 0
+    ;;
+  stop)
+    exit 0
+    ;;
+  status)
+    if is_running; then
+      exit 0
+    fi
+    exit 3
+    ;;
+  *)
+    echo "Unknown command: $1" > "${TRIM_TEMP_LOGFILE:-/dev/null}"
+    exit 1
+    ;;
+esac
