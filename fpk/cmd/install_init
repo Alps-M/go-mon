@@ -1,0 +1,15 @@
+#!/bin/bash
+# 安装初始化：把包内自带的 hub 镜像载入本地 Docker（不依赖 Docker Hub）。
+# 数据库镜像（timescale/timescaledb:latest-pg18）由应用中心启动 compose 时在线拉取。
+
+APP_ROOT="${TRIM_APPDEST:-$(cd "$(dirname "$0")/.." && pwd)}"
+IMG="$APP_ROOT/images/go-mon-hub.tar.gz"
+
+if command -v docker >/dev/null 2>&1 && [ -f "$IMG" ]; then
+  if docker load -i "$IMG"; then
+    echo "gomon: hub image loaded from package"
+  else
+    echo "gomon: WARN docker load failed（hub 镜像载入失败，启动 compose 将因缺镜像报错）" >&2
+  fi
+fi
+exit 0

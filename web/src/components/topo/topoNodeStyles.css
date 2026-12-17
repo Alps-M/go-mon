@@ -1,0 +1,65 @@
+/* 拓扑画布节点与 tooltip 公共全局样式（整改 R-7 从 TopoMapView.vue / TopoCanvas.vue 抽出去重）。
+   G6 innerHTML 动态生成的节点卡片/tooltip 不在组件 scoped 作用域内，需全局样式；
+   TopoMapView.vue 与 TopoCanvas.vue 均 import 本文件（TopoCanvas 单独用于 Dashboard 时同样生效）。
+   节点为 Zabbix Maps 风格：无框纯图标 + 图标下方文本标签（device.name / host），
+   状态以图标右上角小圆点表达；不做卡片框/底色/描边。
+   编辑器专有规则（.tnode.tn-ext / .tn-ext-tag / .topo-page.editing / .tnode.link-from）
+   仍留在 TopoMapView.vue 的全局样式块。 */
+.tnode {
+  position: relative; width: 100%; height: 100%;
+  cursor: pointer; user-select: none;
+  font-family: inherit;
+}
+.tn-ic { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+/* 图标撑满 72×72 逻辑盒（zoom 0.49 下屏显约 35px）；drop-shadow 保证浅色网格上可辨 */
+.tn-ic-img { width: 72px; height: 72px; object-fit: contain; filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.5)); }
+.tn-ic-dot { width: 22px; height: 22px; border-radius: 50%; box-shadow: 0 0 0 4px color-mix(in srgb, var(--st, #9ca3af) 30%, transparent), 0 2px 5px rgba(0, 0, 0, 0.5); }
+.tn-badge { position: absolute; top: 1px; right: 1px; width: 12px; height: 12px; border-radius: 50%; background: var(--st, #9ca3af); border: 2px solid var(--bg-panel, #0b1220); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
+/* 标签绝对定位溢出到图标盒下方；--topo-invz = 1/zoom（buildGraph aftertransform 注入到画布容器，
+   自定义属性沿 DOM 继承），字号/宽度反缩放 → 缩放画布时屏显字号恒定可读；
+   text-shadow 保证在网格背景与连线上都可读 */
+.tn-lb {
+  position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  max-width: calc(180px * var(--topo-invz, 1));
+  text-align: center;
+}
+.tn-lb b {
+  font-size: calc(12.5px * var(--topo-invz, 1)); font-weight: 600; color: #f1f5f9; line-height: 1.25;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85), 0 0 2px rgba(0, 0, 0, 0.9);
+}
+.tn-lb i {
+  font-style: normal; font-size: calc(11px * var(--topo-invz, 1)); color: #cbd5e1; line-height: 1.2;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+/* 图标下方自定义文字（元素属性「图标下方文字」，可含指标宏）：pre-line 保留换行，
+   超宽自动折行（不截断）；字号随 --topo-invz 反缩放保持屏显恒定 */
+.tn-lb .tn-sub {
+  font-size: calc(11px * var(--topo-invz, 1)); color: #cbd5e1; line-height: 1.35;
+  max-width: none; white-space: pre; /* 单行显示：保留手写换行、禁止自动折行（宏值如「13天3小时」不再断行） */
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+.ttip { display: flex; flex-direction: column; gap: 5px; min-width: 180px; max-width: 340px; }
+.ttip .ttip-label { font-size: 12px; color: #fbbf24; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ttip-row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #cbd5e1; }
+.ttip-row .ttip-dir { color: #38bdf8; font-weight: 600; flex: none; }
+.ttip-row .ttip-dev { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; }
+.ttip-row .ttip-metric { flex: 1; text-align: right; color: #94a3b8; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ttip-row b { color: #e2e8f0; font-weight: 600; flex: none; }
+/* 利用率等级色（utilClass：绿 <60% / 黄 60~85% / 红 ≥85%），与连线详情面板（infoDlg）同阈值 */
+.ttip-row b.ttip-util.ok { color: #34d399; }
+.ttip-row b.ttip-util.warn { color: #fbbf24; }
+.ttip-row b.ttip-util.bad { color: #f87171; }
+
+/* 连线 tooltip 容器（useTopoInteractions.showEdgeTipAt 挂 body 下的 fixed 弹层，深色卡片样式） */
+.topo-tip {
+  position: fixed; z-index: 9999; pointer-events: none;
+  background: rgba(11,18,32,0.95);
+  border: 1px solid rgba(148,163,184,0.25);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+  padding: 8px 10px;
+}

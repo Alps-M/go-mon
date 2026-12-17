@@ -1,0 +1,182 @@
+# 接口表模板：LLD 发现全部接口，采集流量/状态/错误。
+# 流量取 64 位 HC 计数器（ifXTable），32 位计数器在万兆口分钟级会回绕，不采用。
+#
+# 本模板示范全局宏与命名正则的引用方式（配置→全局宏与正则可查看/编辑预置项）：
+#   - OID 引用全局宏：{$IF_TABLE}（ifTable 基 OID）、{$IF_XTABLE}（ifXTable 列基 OID）
+#   - 过滤器引用命名正则：@nullif（空口/环回口，全局正则定义）
+# instance_label 定义实例显示标签（Zabbix 图例风格）：
+#   图表图例与实例下拉按 "{接口名} ({接口描述})" 展示，如 "GE0/0/1 (上行-办公区核心)"。
+#   可用占位符为发现列宏：{ifname} {ifdescr} {ifalias} {ifhighspeed} 等。
+template: if-table
+name: 接口表（IF-MIB / ifXTable）
+instance_label: "{ifname} ({ifalias})"
+metric_groups:
+  - name: interfaces
+    interval: 60s
+    indexes:
+      - { labelname: ifIndex }
+    discovery:
+      - { macro: ifname,       oid: "{$IF_XTABLE}.1"  }   # ifName   = ifXTable.1
+      - { macro: ifdescr,      oid: "{$IF_TABLE}.1.2" }     # ifDescr  = ifTable.entry.2
+      - { macro: ifalias,      oid: "{$IF_XTABLE}.18" }     # ifAlias  = ifXTable.18
+      - { macro: ifspeed,      oid: "{$IF_TABLE}.1.5" }     # ifSpeed  = ifTable.entry.5
+      - { macro: ifhighspeed,  oid: "{$IF_XTABLE}.15" }     # ifHighSpeed = ifXTable.15
+      - { macro: ifadminstatus, oid: "{$IF_TABLE}.1.7" }    # ifAdminStatus = ifTable.entry.7
+    filter:
+      exclude:
+        # @network-interfaces-discovery：Zabbix 风格组合正则（4 个"结果为假"子表达式 AND，
+        # 排除环回/空口/VLAN/管理/隧道等虚拟口），定义见 配置→全局宏与正则
+        - { macro: ifdescr, regex: "@network-interfaces-discovery" }
+    metrics:
+      - symbol: ifOperStatus
+        oid: "{$IF_TABLE}.1.8"                              # ifOperStatus = ifTable.entry.8
+        type: enum
+        enum_values: { 1: up, 2: down, 3: testing, 4: unknown, 5: dormant, 6: notPresent, 7: lowerLayerDown }
+      # ifAdminStatus 升级为采集指标（此前仅作发现宏）：接口 down 触发器用它区分
+      # "管理态启用但链路断开"（真故障）与"未使用接口本就 down"（不告警）。
+      - symbol: ifAdminStatus
+        oid: "{$IF_TABLE}.1.7"                              # ifAdminStatus = ifTable.entry.7
+        type: enum
+        enum_values: { 1: up, 2: down, 3: testing }
+      - symbol: ifHCInOctets
+        oid: "{$IF_XTABLE}.6"                               # ifHCInOctets = ifXTable.6
+        type: counter
+        processing:
+          - { rate: {} }
+          - { multiply: 8 }
+      - symbol: ifHCOutOctets
+        oid: "{$IF_XTABLE}.10"                              # ifHCOutOctets = ifXTable.10
+        type: counter
+        processing:
+          - { rate: {} }
+          - { multiply: 8 }
+      - symbol: ifInUtilPct
+        oid: "{$IF_XTABLE}.6"
+        type: counter
+        processing:
+          - { rate: {} }
+          - { multiply: 8 }
+          - { expr: "value / (m_ifhighspeed * 1000000) * 100" }
+      - symbol: ifOutUtilPct
+        oid: "{$IF_XTABLE}.10"
+        type: counter
+        processing:
+          - { rate: {} }
+          - { multiply: 8 }
+          - { expr: "value / (m_ifhighspeed * 1000000) * 100" }
+      - symbol: ifInErrors
+        oid: "{$IF_TABLE}.1.14"                             # ifInErrors = ifTable.entry.14
+        type: counter
+        interval: 300s
+        history_days: 14                                    # 低频诊断指标：raw 保存 14 天（默认 7）
+        processing:
+          - { delta: {} }
+      - symbol: ifOutErrors
+        oid: "{$IF_TABLE}.1.20"                             # ifOutErrors = ifTable.entry.20
+        type: counter
+        interval: 300s
+        history_days: 14
+        processing:
+          - { delta: {} }
+      - symbol: ifInDiscards
+        oid: "{$IF_TABLE}.1.13"                             # ifInDiscards = ifTable.entry.13
+        type: counter
+        interval: 300s
+        history_days: 14
+        processing:
+          - { delta: {} }
+      - symbol: ifOutDiscards
+        oid: "{$IF_TABLE}.1.19"                             # ifOutDiscards = ifTable.entry.19
+        type: counter
+        interval: 300s
+        history_days: 14
+        processing:
+          - { delta: {} }
+
+cards:
+  - name: 接口状态
+    type: ratio
+    series:
+      - { group: interfaces, symbol: ifOperStatus, match: 1, label: 接口 up }
+  - name: 流量
+    type: chart
+    mode: per-instance
+    series:
+      # minmax: 长区间（趋势数据源）时图例统计行展示底层样本 min/max，不绘制走带
+      - { group: interfaces, symbol: ifHCInOctets,  label: 入流量, color: "#3b82f6", unit: bps, minmax: true }
+      - { group: interfaces, symbol: ifHCOutOctets, label: 出流量, color: "#34d399", unit: bps, minmax: true }
+  - name: 利用率
+    type: chart
+    mode: per-instance
+    series:
+      - { group: interfaces, symbol: ifInUtilPct,  label: 入利用率, color: "#3b82f6", unit: "%" }
+      - { group: interfaces, symbol: ifOutUtilPct, label: 出利用率, color: "#fbbf24", unit: "%" }
+  - name: 运行状态
+    type: chart
+    mode: per-instance
+    series:
+      - { group: interfaces, symbol: ifOperStatus, label: 状态, color: "#34d399" }
+  - name: 错误与丢弃
+    type: chart
+    mode: per-instance
+    series:
+      - { group: interfaces, symbol: ifInErrors,   label: 入错误, color: "#f87171" }
+      - { group: interfaces, symbol: ifOutErrors,  label: 出错误, color: "#fbbf24" }
+      - { group: interfaces, symbol: ifInDiscards, label: 入丢弃, color: "#a78bfa" }
+      - { group: interfaces, symbol: ifOutDiscards, label: 出丢弃, color: "#22d3ee" }
+
+# 触发器（Zabbix 语义：触发器定义在模板上，挂载设备的所有接口自动应用）。
+# 表达式引用 {{interfaces.符号}} 指标宏与全局阈值宏 {$IF_UTIL_*}（配置→全局宏与正则
+# 可调整阈值，改宏值即改全部触发器阈值；对齐 Zabbix 模板宏 {$X.WARN}/{$X.CRIT} 语义）。
+# for_duration 为持续时间（秒）：条件持续满足该时长才转入 firing，抑制瞬时抖动。
+triggers:
+  # 接口 down：状态翻转检测——仅当运行态由 up 翻转为 down 的瞬间触发，
+  # 从未接线的空闲口一直保持 down（change=0）不会误报；恢复由 recovery 表达式
+  # （operStatus 回到 up=1）显式关闭（参考项目「接口」自定义模板的成熟写法）。
+  - key: if-oper-down
+    name: "接口 down（状态翻转）"
+    expr: "change({{interfaces.ifOperStatus}}) <> 0 and last({{interfaces.ifOperStatus}}) = 2"
+    recovery_mode: recovery_expression
+    recovery_expr: "last({{interfaces.ifOperStatus}}) = 1"
+    severity: average
+    description: "接口运行态由 up 翻转为 down 的瞬间触发；一直 down 的未使用接口不告警；恢复 up 自动关闭"
+  # Zabbix 风格触发器：last(...) 取实时值，avg(...,5m) 取 5 分钟窗均值；
+  # recovery_mode=recovery_expression + recovery_expr 构成滞后区防抖动（hysteresis）。
+  - key: if-in-util-high
+    name: "入方向带宽利用率过高"
+    expr: "last({{interfaces.ifInUtilPct}}) > {$IF_UTIL_WARN}"
+    recovery_mode: recovery_expression
+    recovery_expr: "avg({{interfaces.ifInUtilPct}},5m) < {$IF_UTIL_WARN} - 5"
+    severity: average
+    for_duration: 300
+    description: "接口入方向实时利用率超过告警阈值 {$IF_UTIL_WARN}%，持续 5 分钟触发；5 分钟均值回落 5 个点才恢复"
+  - key: if-in-util-critical
+    name: "入方向带宽利用率严重过高"
+    expr: "last({{interfaces.ifInUtilPct}}) > {$IF_UTIL_CRIT}"
+    recovery_mode: recovery_expression
+    recovery_expr: "avg({{interfaces.ifInUtilPct}},5m) < {$IF_UTIL_CRIT} - 10"
+    severity: high
+    for_duration: 180
+    description: "接口入方向利用率超过严重阈值 {$IF_UTIL_CRIT}%（阈值可调）"
+  - key: if-out-util-high
+    name: "出方向带宽利用率过高"
+    expr: "last({{interfaces.ifOutUtilPct}}) > {$IF_UTIL_WARN}"
+    recovery_mode: recovery_expression
+    recovery_expr: "avg({{interfaces.ifOutUtilPct}},5m) < {$IF_UTIL_WARN} - 5"
+    severity: average
+    for_duration: 300
+    description: "接口出方向利用率超过告警阈值 {$IF_UTIL_WARN}%（阈值可调）"
+  - key: if-out-util-critical
+    name: "出方向带宽利用率严重过高"
+    expr: "last({{interfaces.ifOutUtilPct}}) > {$IF_UTIL_CRIT}"
+    recovery_mode: recovery_expression
+    recovery_expr: "avg({{interfaces.ifOutUtilPct}},5m) < {$IF_UTIL_CRIT} - 10"
+    severity: high
+    for_duration: 180
+    description: "接口出方向利用率超过严重阈值 {$IF_UTIL_CRIT}%（阈值可调）"
+  - key: if-flow-spike
+    name: "流量突增（5 分钟均值持续超告警线）"
+    expr: "avg({{interfaces.ifInUtilPct}},5m) > {$IF_UTIL_WARN} and max({{interfaces.ifInUtilPct}},5m) > {$IF_UTIL_CRIT}"
+    severity: warning
+    for_duration: 0
+    description: "5 分钟均值与峰值同时偏高（均值超告警线且峰值超严重线）；条件不满足自动恢复（expression 模式）"

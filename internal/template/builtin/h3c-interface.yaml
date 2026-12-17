@@ -1,0 +1,144 @@
+template: H3C接口模板
+name: ''
+# 设备自动挂载（Zabbix LLD 式）：新纳管设备未手动选模板时，读取 sysObjectID
+# 命中前缀即自动挂载本模板。前缀支持 {$宏} 引用（{$H3C_ENTERPRISE_OID}
+# = .1.3.6.1.4.1.25506，新华三 H3C IANA 企业号，内置全局宏）
+sysobjectid_match: ['{$H3C_ENTERPRISE_OID}']
+macros: {}
+instance_label: ''
+metric_groups:
+  - name: interfaces
+    interval: 60s
+    indexes:
+      - labelname: ifIndex
+    discovery:
+      - macro: ifname
+        oid: .1.3.6.1.2.1.31.1.1.1.1
+      - macro: ifdescr
+        oid: .1.3.6.1.2.1.2.2.1.2
+      - macro: ifalias
+        oid: .1.3.6.1.2.1.31.1.1.1.18
+      - macro: ifhighspeed
+        oid: .1.3.6.1.2.1.31.1.1.1.15
+      - macro: ifadminstatus
+        oid: .1.3.6.1.2.1.2.2.1.7
+    filter:
+      include:
+        - macro: ifdescr
+          regex: '@interface'
+      exclude: []
+    metrics:
+      - symbol: ifOperStatus
+        oid: .1.3.6.1.2.1.2.2.1.8
+        type: enum
+        interval: ''
+        enum_values:
+          '1': up
+          '2': down
+        processing: []
+      - symbol: ifHCInOctets
+        oid: .1.3.6.1.2.1.31.1.1.1.6
+        type: counter
+        interval: 10s
+        processing:
+          - rate: {}
+          - multiply: 8
+      - symbol: ifHCOutOctets
+        oid: .1.3.6.1.2.1.31.1.1.1.10
+        type: counter
+        interval: 10s
+        processing:
+          - rate: {}
+          - multiply: 8
+cards:
+  - name: 流量
+    type: chart
+    mode: ''
+    sparkline: ''
+    series:
+      - group: interfaces
+        symbol: ifHCInOctets
+        agg: ''
+        label: 下行流量
+        icon: ''
+        color: '#34d399'
+        unit: bps
+        format: ''
+        match: null
+        smooth: true
+        stats: true
+        minmax: false
+        filters: []
+      - group: interfaces
+        symbol: ifHCOutOctets
+        agg: ''
+        label: 上行流量
+        icon: ''
+        color: '#f97316'
+        unit: bps
+        format: ''
+        match: null
+        smooth: true
+        stats: true
+        minmax: false
+        filters: []
+    source: null
+    columns: []
+  - name: 接口情况
+    type: ratio
+    mode: ''
+    sparkline: ''
+    series:
+      - group: interfaces
+        symbol: ifOperStatus
+        agg: ''
+        label: 接口up
+        icon: ''
+        color: ''
+        unit: ''
+        format: ''
+        match: 1
+        smooth: false
+        stats: false
+        minmax: false
+        filters: []
+    source: null
+    columns: []
+  - name: 在线情况
+    type: uptime
+    mode: ''
+    days: 90
+    sparkline: ''
+    series: []
+    source: null
+    columns: []
+  - name: 接口在线率
+    type: rate
+    mode: ''
+    sparkline: ''
+    series: []
+    source: null
+    columns: []
+    rate:
+      numerator:
+        group: interfaces
+        symbol: ifOperStatus
+        agg: count
+        value_cond:
+          op: eq
+          value: '1'
+        filters:
+          - op: contains
+      denominator:
+        group: interfaces
+        symbol: ifOperStatus
+        agg: count
+        value_cond:
+          op: ''
+          value: '2'
+        filters:
+          - op: contains
+      decimals: 2
+      label: ''
+      icon: ''
+      unit: '%'

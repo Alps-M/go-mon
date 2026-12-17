@@ -1,0 +1,49 @@
+services:
+  db:
+    image: timescale/timescaledb:latest-pg18
+    container_name: gomon-db
+    environment:
+      POSTGRES_USER: go-mon
+      POSTGRES_PASSWORD: go-mon
+      POSTGRES_DB: go-mon
+      PGDATA: /var/lib/postgresql/data
+    # 内存调优（小型部署）：镜像首启按整机内存自动 tune，按需下调；设备上百后回调 shared_buffers
+    command: >
+      postgres
+      -c shared_buffers=256MB
+      -c effective_cache_size=1GB
+      -c work_mem=16MB
+      -c maintenance_work_mem=128MB
+      -c max_connections=60
+      -c huge_pages=off
+    volumes:
+      - gomon-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U go-mon"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  hub:
+    # go-mon-hub:local 由 install_init 从包内 app/images/go-mon-hub.tar.gz 载入（不在线拉取）
+    image: go-mon-hub:local
+    pull_policy: never
+    container_name: gomon-hub
+    ports:
+      # Web 管理面（manifest.service_port）；agent 互联 8091 仅分布式采集需要，NAS 单机不映射
+      - "${TRIM_SERVICE_PORT:-8090}:8090"
+    environment:
+      # 安装向导生成的连接信息落盘此文件（命名卷，升级/卸载重装不丢）
+      GOMON_ENV_FILE: /etc/go-mon/hub.env
+    volumes:
+      - gomon-config:/etc/go-mon
+    depends_on:
+      db:
+        condition: service_healthy
+        required: false
+    restart: unless-stopped
+
+volumes:
+  gomon-pgdata: {}
+  gomon-config: {}
