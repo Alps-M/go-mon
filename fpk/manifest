@@ -1,0 +1,15 @@
+appname=gomon
+version=0.4.0
+display_name=go-mon 监控
+desc=轻量 SNMP 采集监控系统：Web UI + TimescaleDB 时序存储（压缩/聚合/保留策略自动化）。<br>安装后浏览器打开应用，按向导完成数据库配置（内置默认凭据）即可使用。<br><b>首次启动会在线拉取数据库镜像（约 1.5GB），网络不佳时耗时较久，请耐心等待。</b><br>数据存于 Docker 卷 gomon-pgdata / gomon-config，卸载重装不丢失。
+source=thirdparty
+platform=x86
+os_min_version=1.1.3100
+maintainer=Alps-M
+maintainer_url=https://github.com/Alps-M/go-mon
+distributor=Alps-M
+service_port=8090
+checkport=true
+desktop_uidir=ui
+desktop_applaunchname=gomon.main
+ctl_stop=true

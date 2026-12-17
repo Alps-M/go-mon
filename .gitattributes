@@ -1,0 +1,5 @@
+# git archive 导出（release 发布仓库）排除项：仅 dev 仓库需要的内容
+# 效果：git archive HEAD 不含以下路径——主仓库保留用于开发/维护，发布仓库只含构建与启动必需
+docs/ export-ignore
+tools/ export-ignore
+pg-data/ export-ignore
