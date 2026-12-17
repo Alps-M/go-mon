@@ -1,0 +1,23 @@
+[
+  {
+    "stepTitle": "安装前确认",
+    "items": [
+      {
+        "type": "tips",
+        "helpText": "go-mon 是轻量 SNMP 采集监控系统，包含 hub（内置采集器）与 TimescaleDB 数据库两个容器。hub 镜像已内置包中；数据库镜像（timescale/timescaledb，约 1.5GB）在首次启动时在线拉取，网络不佳时耗时较久，请耐心等待。"
+      },
+      {
+        "type": "tips",
+        "helpText": "<strong>端口说明：</strong>安装后将占用宿主机 8090 端口（Web 管理面），系统会自动检查占用；如端口冲突请先调整其他服务。"
+      },
+      {
+        "type": "tips",
+        "helpText": "<strong>首次使用：</strong>安装完成后从桌面打开应用，浏览器内会进入安装向导——按默认值（主机 db、端口 5432、账号 go-mon/go-mon）确认数据库连接并设置管理员密码即可开始使用。"
+      },
+      {
+        "type": "tips",
+        "helpText": "<strong>数据持久化：</strong>监控数据与配置存于 Docker 卷 gomon-pgdata / gomon-config，升级与卸载重装均保留；彻底清除数据需手动删除这两个卷。"
+      }
+    ]
+  }
+]

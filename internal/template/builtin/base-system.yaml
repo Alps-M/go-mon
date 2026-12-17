@@ -1,0 +1,22 @@
+# 基础系统信息模板：标准 MIB-II system 组，适用于所有 SNMP 设备。
+#
+# 本模板示范 OID 宏引用（配置→全局宏与正则可查看/编辑预置项）：
+#   {$SNMP_MIB2} = .1.3.6.1.2.1（MIB-2 根），system 组 = {$SNMP_MIB2}.1
+template: base-system
+name: 系统信息（MIB-II system）
+metric_groups:
+  - name: system
+    interval: 300s
+    metrics:
+      - { symbol: sysName,     oid: "{$SNMP_MIB2}.1.5", type: string }      # system.sysName
+      - { symbol: sysDescr,    oid: "{$SNMP_MIB2}.1.1", type: string }      # system.sysDescr
+      - { symbol: sysObjectID, oid: "{$SNMP_MIB2}.1.2", type: string }      # system.sysObjectID
+      - { symbol: sysContact,  oid: "{$SNMP_MIB2}.1.4", type: string }      # system.sysContact
+      - { symbol: sysLocation, oid: "{$SNMP_MIB2}.1.6", type: string }      # system.sysLocation
+      - { symbol: sysUptime,   oid: "{$SNMP_MIB2}.1.3", type: timeticks }   # system.sysUptime
+
+cards:
+  - name: 系统状态
+    type: stat
+    series:
+      - { group: system, symbol: sysUptime, agg: first, label: 运行时间, format: duration }

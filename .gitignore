@@ -1,0 +1,43 @@
+# 构建产物
+bin/
+web/dist/
+internal/dist/agent
+/hub
+
+# 依赖
+node_modules/
+web/node_modules/
+
+# 运行时数据与日志
+data/
+logs/
+*.log
+*.spool.db*
+
+# 敏感配置
+.env
+
+# 本地工具状态
+.mimosa/
+.zcode/
+.trae/
+
+# 历史遗留防复发（已清理的陈旧二进制/参考源码）
+/agent
+/agent.exe
+/go-mon-hub
+/tmp-code/
+
+# docker save 导出的镜像包不入库
+*.tar
+package-lock.json
+
+# 内部开发过程文档（ALIGNMENT/CONSENSUS/TASK/验收等，本地保留不发布）
+/notes/
+# 本地发布仓库（全新初始提交，用于推 GitHub）
+/release/
+# 商用功能隔离区（独立 git 仓库，推内网私有库，永不进 release——见 enterprise/README.md）
+/enterprise/
+# fpk 打包产物（镜像 tar 与 fpk 包，构建生成不入库）
+/fpk/dist/
+/fpk/app/images/*.tar.gz

@@ -1,0 +1,11 @@
+# 构建上下文瘦身：镜像构建只需要源码与 go.mod（web/dist、agent 二进制在容器内产出）
+.git/
+docs/
+docker-code/
+data/
+bin/
+*.log
+web/node_modules/
+web/dist/
+internal/dist/agent
+*.db

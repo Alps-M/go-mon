@@ -1,0 +1,11 @@
+#!/bin/bash
+# 更新初始化：重新载入新版 hub 镜像；镜像 tag 固定为 go-mon-hub:local，
+# 载入后需重建容器使新镜像生效（由 install_callback 完成）。
+
+APP_ROOT="${TRIM_APPDEST:-$(cd "$(dirname "$0")/.." && pwd)}"
+IMG="$APP_ROOT/images/go-mon-hub.tar.gz"
+
+if command -v docker >/dev/null 2>&1 && [ -f "$IMG" ]; then
+  docker load -i "$IMG" || echo "gomon: WARN docker load failed" >&2
+fi
+exit 0
